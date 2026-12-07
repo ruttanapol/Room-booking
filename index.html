@@ -148,7 +148,7 @@ table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:760p
 
 <script>
 /* ===== ตั้งค่า Supabase (เว้นว่าง = โหมดทดลองในเครื่อง) ===== */
-const SUPABASE_URL = "https://yfglsapfxtredrypqjda.supabase.co/rest/v1/";
+const SUPABASE_URL = "https://yfglsapfxtredrypqjda.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_EoxhCL1FqB6_n9u93b4VgQ_sNlK0h5H";
 </script>
 <script>
@@ -195,7 +195,8 @@ function sbBackend(sb){
     subscribe(f){subs.add(f)}
   };
 }
-function loadSb(){return new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js";s.onload=()=>ok(window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY));s.onerror=no;document.head.appendChild(s)})}
+function fixUrl(u){u=u.trim();const m=u.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i);if(m)return "https://"+m[1]+".supabase.co";try{return new URL(u).origin}catch(e){return u}}
+function loadSb(){return new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js";s.onload=()=>ok(window.supabase.createClient(fixUrl(SUPABASE_URL),SUPABASE_ANON_KEY.trim()));s.onerror=no;document.head.appendChild(s)})}
 
 /* ---------- State ---------- */
 let api=null,rows=[],date=ymd(new Date()),busy=false;
