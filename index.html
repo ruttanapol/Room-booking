@@ -74,8 +74,9 @@ table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:760p
 .grid th.room{text-align:left;font-size:18px;color:var(--ink);padding-right:10px;white-space:nowrap;position:sticky;left:0;background:var(--bg);z-index:1}
 .cell{width:100%;height:58px;border-radius:10px;border:1.5px dashed var(--line);background:transparent;cursor:pointer;font-size:13px;line-height:1.25;padding:4px 6px;color:var(--mut);transition:background .15s}
 .cell:hover{background:var(--card);border-color:var(--board2)}
-.cell.t{border:0;background:var(--taken);color:var(--takenInk);font-weight:600}
-.cell.mine{background:var(--mineBg);color:var(--mine);box-shadow:inset 0 0 0 2px var(--mine)}
+.cell.t{border:0;background:light-dark(hsl(var(--h) 80% 90%),hsl(var(--h) 40% 22%));color:light-dark(hsl(var(--h) 70% 24%),hsl(var(--h) 75% 84%));font-weight:600}
+.cell.mine{box-shadow:inset 0 0 0 2.5px currentColor}
+.cell.mine .nm::before{content:"★ "}
 .cell small{display:block;font-weight:400;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cell .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:10px}
@@ -92,8 +93,8 @@ table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:760p
     <div class="scroll"><table class="grid" id="grid" aria-label="ตารางจองห้อง"></table></div>
     <div class="legend">
       <span><i style="border:1.5px dashed var(--line)"></i>ว่าง</span>
-      <span><i style="background:var(--taken)"></i>มีครูจองแล้ว</span>
-      <span><i style="background:var(--mineBg);box-shadow:inset 0 0 0 2px var(--mine)"></i>ที่ฉันจอง</span>
+      <span><i style="background:linear-gradient(90deg,hsl(20 80% 85%),hsl(140 80% 85%),hsl(260 80% 88%))"></i>ครูแต่ละคนมีสีของตัวเอง</span>
+      <span><i style="box-shadow:inset 0 0 0 2px var(--ink)"></i>★ ที่ฉันจอง</span>
     </div>
     <p class="note" id="demoNote" hidden>โหมดทดลอง: การจองเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ใส่ค่า Supabase ในไฟล์เพื่อให้ครูทุกคนเห็นข้อมูลเดียวกัน</p>
   </div>
@@ -105,8 +106,8 @@ table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:760p
 .tlist{list-style:none;margin:14px 0 0;padding:0}
 .tlist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
 .tlist .who{font-weight:600;flex:1 1 140px}
-.chip{font-size:13px;background:var(--taken);color:var(--takenInk);border-radius:99px;padding:3px 10px;white-space:nowrap}
-.chip.me{background:var(--mineBg);color:var(--mine)}
+.chip{font-size:13px;background:light-dark(hsl(var(--h,150) 80% 90%),hsl(var(--h,150) 40% 22%));color:light-dark(hsl(var(--h,150) 70% 24%),hsl(var(--h,150) 75% 84%));border-radius:99px;padding:3px 10px;white-space:nowrap}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;background:hsl(var(--h) 65% 50%);vertical-align:0}
 .empty{color:var(--mut);padding:14px 0;border-top:1px solid var(--line)}
 .rbar{display:grid;grid-template-columns:52px minmax(0,1fr) 44px;gap:10px;align-items:center;padding:6px 0;font-size:15px}
 .rbar .tr{height:12px;background:var(--card);border-radius:99px;overflow:hidden}
@@ -164,6 +165,7 @@ const thDate=s=>parse(s).toLocaleDateString("th-TH",{weekday:"long",day:"numeric
 const thShort=s=>parse(s).toLocaleDateString("th-TH",{weekday:"short",day:"numeric",month:"short"});
 const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const norm=s=>s.trim().replace(/\s+/g," ");
+const hue=s=>{let x=2166136261;for(const c of String(s))x=Math.imul(x^c.codePointAt(0),16777619);return Math.round(((x>>>0)*0.618033988749895)%1*360)};
 
 /* ---------- Backends ---------- */
 function localBackend(){
@@ -202,7 +204,7 @@ function loadSb(){return new Promise((ok,no)=>{const s=document.createElement("s
 let api=null,rows=[],date=ymd(new Date()),busy=false;
 const me=()=>norm($("me").value);
 $("me").value=store.get("rb3_me","");$("note").value=store.get("rb3_note","");
-$("me").addEventListener("change",()=>{store.set("rb3_me",me());render();loadMine()});
+$("me").addEventListener("change",()=>{store.set("rb3_me",me());setTimeout(()=>{render();loadMine()},300)});
 $("note").addEventListener("change",()=>store.set("rb3_note",$("note").value.trim()));
 
 function setDate(d){date=d;$("date").value=d;$("dlabel").textContent=thDate(d);refresh()}
@@ -223,7 +225,7 @@ async function loadMine(){
   if(!t){ul.innerHTML='<li class="empty">ใส่ชื่อครูด้านบนเพื่อดูการจองของคุณ</li>';return}
   try{
     const r=await api.mine(t,ymd(new Date()));
-    ul.innerHTML=r.length?r.map(b=>`<li><span class="who">${esc(thShort(b.booking_date))}</span><span class="chip me">ห้อง ${esc(b.room)} · คาบ ${esc(b.period)}</span></li>`).join(""):'<li class="empty">ยังไม่มีการจองที่จะถึง</li>';
+    ul.innerHTML=r.length?r.map(b=>`<li><span class="who">${esc(thShort(b.booking_date))}</span><span class="chip" style="--h:${hue(t)}">ห้อง ${esc(b.room)} · คาบ ${esc(b.period)}</span></li>`).join(""):'<li class="empty">ยังไม่มีการจองที่จะถึง</li>';
   }catch(e){ul.innerHTML='<li class="empty">โหลดไม่สำเร็จ</li>'}
 }
 
@@ -236,7 +238,7 @@ function render(){
     const b=map[r+"_"+p];
     if(!b)return `<td><button class="cell" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} ว่าง">ว่าง</button></td>`;
     const mine=m&&b.teacher===m;
-    return `<td><button class="cell t${mine?" mine":""}" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} จองโดย ${esc(b.teacher)}"><span class="nm">${esc(b.teacher)}</span>${b.note?`<small>${esc(b.note)}</small>`:""}</button></td>`;
+    return `<td><button class="cell t${mine?" mine":""}" style="--h:${hue(b.teacher)}" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} จองโดย ${esc(b.teacher)}"><span class="nm">${esc(b.teacher)}</span>${b.note?`<small>${esc(b.note)}</small>`:""}</button></td>`;
   }).join("")+"</tr>").join("")+"</tbody>";
   $("grid").innerHTML=h;
   const total=ROOMS.length*PERIODS.length,mineN=rows.filter(b=>m&&b.teacher===m).length;
@@ -246,7 +248,7 @@ function render(){
   const names=Object.keys(by).sort((a,b)=>a.localeCompare(b,"th"));
   $("tlist").innerHTML=names.length?names.map(n=>{
     const list=by[n].sort((a,b)=>a.period-b.period||a.room.localeCompare(b.room));
-    return `<li><span class="who">${esc(n)}</span>${list.map(b=>`<span class="chip${n===m?" me":""}">${esc(b.room)} · คาบ ${esc(b.period)}</span>`).join("")}</li>`;
+    return `<li style="--h:${hue(n)}"><span class="who"><span class="dot"></span>${esc(n)}${n===m?" ★":""}</span>${list.map(b=>`<span class="chip">${esc(b.room)} · คาบ ${esc(b.period)}</span>`).join("")}</li>`;
   }).join(""):'<li class="empty">วันนี้ยังไม่มีใครจองห้อง</li>';
 
   $("rbars").innerHTML=ROOMS.map(r=>{const n=rows.filter(b=>b.room===r).length;
