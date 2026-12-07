@@ -42,6 +42,7 @@ button,input{font:inherit;color:inherit}
 .ib{height:46px;min-width:46px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;cursor:pointer;padding:0 12px}
 .ib:hover{background:rgba(255,255,255,.12)}
 .datelabel{font-size:20px;font-weight:600;margin-top:18px}
+.win{margin-top:10px;font-size:15px;background:rgba(255,255,255,.12);border-radius:10px;padding:8px 12px;display:inline-block}
 .mode{display:inline-block;font-size:13px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.15);margin-left:8px;vertical-align:middle;font-weight:500}
 </style>
 <header class="top band">
@@ -59,6 +60,7 @@ button,input{font:inherit;color:inherit}
       </div>
     </div>
     <div class="datelabel"><span id="dlabel"></span><span class="mode" id="mode">กำลังโหลด…</span></div>
+    <div class="win" id="win"></div>
   </div>
 </header>
 
@@ -74,6 +76,7 @@ table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:760p
 .grid th.room{text-align:left;font-size:18px;color:var(--ink);padding-right:10px;white-space:nowrap;position:sticky;left:0;background:var(--bg);z-index:1}
 .cell{width:100%;height:58px;border-radius:10px;border:1.5px dashed var(--line);background:transparent;cursor:pointer;font-size:13px;line-height:1.25;padding:4px 6px;color:var(--mut);transition:background .15s}
 .cell:hover{background:var(--card);border-color:var(--board2)}
+.cell.lock{cursor:not-allowed;opacity:.5;border-style:solid;background:var(--card)}
 .cell.t{border:0;background:light-dark(hsl(var(--h) 80% 90%),hsl(var(--h) 40% 22%));color:light-dark(hsl(var(--h) 70% 24%),hsl(var(--h) 75% 84%));font-weight:600}
 .cell.mine{box-shadow:inset 0 0 0 2.5px currentColor}
 .cell.mine .nm::before{content:"★ "}
@@ -154,7 +157,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_EoxhCL1FqB6_n9u93b4VgQ_sNlK0h5H";
 </script>
 <script>
 {
-const ROOMS=["305","308","312","313","314","315","316","317","318","327","328"];
+const ROOMS=["305","308","312","313","314","315","317","318","327","328"];
 const PERIODS=[1,2,3,4,5,6,7,8];
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -164,6 +167,10 @@ const parse=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)}
 const thDate=s=>parse(s).toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 const thShort=s=>parse(s).toLocaleDateString("th-TH",{weekday:"short",day:"numeric",month:"short"});
 const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const todayS=()=>ymd(new Date());
+const maxBook=()=>{const t=new Date();t.setDate(t.getDate()+1);t.setDate(t.getDate()+(6-(t.getDay()+6)%7));return ymd(t)};
+const opensOn=d=>{const x=parse(d);x.setDate(x.getDate()-((x.getDay()+6)%7)-1);return ymd(x)};
+const status=d=>d<todayS()?"past":d>maxBook()?"notyet":"ok";
 const norm=s=>s.trim().replace(/\s+/g," ");
 const hue=s=>{let x=2166136261;for(const c of String(s))x=Math.imul(x^c.codePointAt(0),16777619);return Math.round(((x>>>0)*0.618033988749895)%1*360)};
 
@@ -192,7 +199,7 @@ function sbBackend(sb){
     name:"ออนไลน์ · อัปเดตสด",
     async list(date){const {data,error}=await sb.from("bookings").select("*").eq("booking_date",date);if(error)throw error;return data},
     async mine(t,from){const {data,error}=await sb.from("bookings").select("*").eq("teacher",t).gte("booking_date",from).order("booking_date").order("period").limit(50);if(error)throw error;return data},
-    async book(r){const {data,error}=await sb.from("bookings").insert(r).select().single();if(error)return{error:error.code==="23505"?"taken":error.message};return{data}},
+    async book(r){const {data,error}=await sb.from("bookings").insert(r).select().single();if(error)return{error:error.code==="23505"?"taken":error.code==="42501"?"ยังไม่เปิดให้จองวันนี้":error.message};return{data}},
     async cancel(id,t){const {data,error}=await sb.rpc("cancel_booking",{p_id:id,p_teacher:t});if(error)return{error:error.message};return data?{}:{error:"denied"}},
     subscribe(f){subs.add(f)}
   };
@@ -207,7 +214,9 @@ $("me").value=store.get("rb3_me","");$("note").value=store.get("rb3_note","");
 $("me").addEventListener("change",()=>{store.set("rb3_me",me());setTimeout(()=>{render();loadMine()},300)});
 $("note").addEventListener("change",()=>store.set("rb3_note",$("note").value.trim()));
 
-function setDate(d){date=d;$("date").value=d;$("dlabel").textContent=thDate(d);refresh()}
+function setDate(d){date=d;$("date").value=d;$("dlabel").textContent=thDate(d);winText();refresh()}
+function winText(){const s=status(date);
+  $("win").textContent=s==="past"?"วันนี้ผ่านไปแล้ว ดูได้อย่างเดียว":s==="notyet"?"ยังไม่เปิดจอง · เปิดให้จองสัปดาห์นี้ "+thDate(opensOn(date)):"เปิดให้จองได้ถึง "+thDate(maxBook())}
 $("date").addEventListener("change",e=>{if(e.target.value)setDate(e.target.value)});
 $("prev").onclick=()=>{const d=parse(date);d.setDate(d.getDate()-1);setDate(ymd(d))};
 $("next").onclick=()=>{const d=parse(date);d.setDate(d.getDate()+1);setDate(ymd(d))};
@@ -232,11 +241,11 @@ async function loadMine(){
 /* ---------- Render ---------- */
 function render(){
   const map={};rows.forEach(b=>map[b.room+"_"+b.period]=b);
-  const m=me();
+  const m=me(),lock=status(date)!=="ok",lockTxt=status(date)==="past"?"–":"ยังไม่เปิด";
   let h='<colgroup><col class="rc">'+PERIODS.map(()=>'<col>').join('')+'</colgroup><thead><tr><th class="room">ห้อง</th>'+PERIODS.map(p=>`<th>คาบ ${p}</th>`).join("")+"</tr></thead><tbody>";
   h+=ROOMS.map(r=>`<tr><th class="room" scope="row">${r}</th>`+PERIODS.map(p=>{
     const b=map[r+"_"+p];
-    if(!b)return `<td><button class="cell" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} ว่าง">ว่าง</button></td>`;
+    if(!b)return lock?`<td><button class="cell lock" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} ยังจองไม่ได้">${lockTxt}</button></td>`:`<td><button class="cell" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} ว่าง">ว่าง</button></td>`;
     const mine=m&&b.teacher===m;
     return `<td><button class="cell t${mine?" mine":""}" style="--h:${hue(b.teacher)}" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} จองโดย ${esc(b.teacher)}"><span class="nm">${esc(b.teacher)}</span>${b.note?`<small>${esc(b.note)}</small>`:""}</button></td>`;
   }).join("")+"</tr>").join("")+"</tbody>";
@@ -261,6 +270,7 @@ $("grid").addEventListener("click",async e=>{
   const r=c.dataset.r,p=+c.dataset.p;
   const b=rows.find(x=>x.room===r&&x.period===p);
   if(b)return showBooked(b);
+  if(status(date)!=="ok"){toast(status(date)==="past"?"วันที่ผ่านมาแล้ว จองไม่ได้":"ยังไม่เปิดให้จองสัปดาห์นี้ เปิด "+thDate(opensOn(date)));return}
   if(!me()){askName(()=>book(r,p));return}
   book(r,p);
 });
@@ -300,7 +310,7 @@ function toast(msg,act,fn){
 
 /* ---------- Start ---------- */
 (async()=>{
-  $("date").value=date;$("dlabel").textContent=thDate(date);
+  $("date").value=date;$("dlabel").textContent=thDate(date);winText();
   if(SUPABASE_URL&&SUPABASE_ANON_KEY){
     try{api=sbBackend(await loadSb())}catch(e){api=localBackend();toast("เชื่อม Supabase ไม่ได้ ใช้โหมดทดลองแทน")}
   }else api=localBackend();
