@@ -48,9 +48,10 @@ button,input{font:inherit;color:inherit}
 <header class="top band">
   <div class="wrap">
     <h1>จองห้องเรียน อาคาร 3</h1>
-    <div class="sub">กดช่องที่ว่าง = จองทันที · กดช่องที่จองแล้วเพื่อดูรายละเอียด/ยกเลิก</div>
+    <div class="sub">กดช่องที่ว่าง = จองทันที · กดช่องที่จองแล้วเพื่อดูรายละเอียด/ยกเลิก · ใช้ชื่อครั้งแรกให้ตั้ง PIN ของตัวเอง แล้วใช้ PIN เดิมทุกครั้ง</div>
     <div class="ctl">
       <label class="fld" style="flex:1 1 200px"><span>ชื่อครูผู้จอง</span><input id="me" placeholder="เช่น ครูรัตนพล" autocomplete="name"></label>
+      <label class="fld" style="flex:0 1 130px"><span>PIN 4–6 หลัก</span><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></label>
       <label class="fld" style="flex:1 1 160px"><span>ชั้น/วิชา (ไม่บังคับ)</span><input id="note" placeholder="เช่น ม.1/3 วิทย์"></label>
       <div class="datebar">
         <button class="ib" id="prev" aria-label="วันก่อนหน้า">◀</button>
@@ -186,8 +187,8 @@ function localBackend(){
     name:"โหมดทดลอง",
     async list(date){return all().filter(b=>b.booking_date===date)},
     async mine(t,from){return all().filter(b=>b.teacher===t&&b.booking_date>=from).sort((a,b)=>(a.booking_date+a.period).localeCompare(b.booking_date+b.period))},
-    async book(r){const a=all();if(a.some(b=>b.booking_date===r.booking_date&&b.room===r.room&&b.period===r.period))return{error:"taken"};const rec={...r,id:Date.now()+Math.random()};a.push(rec);save(a);fire();return{data:rec}},
-    async cancel(id,t){const a=all();const i=a.findIndex(b=>b.id===id&&b.teacher===t);if(i<0)return{error:"denied"};a.splice(i,1);save(a);fire();return{}},
+    async book(r,pin){const a=all();if(a.some(b=>b.booking_date===r.booking_date&&b.room===r.room&&b.period===r.period))return{error:"taken"};const rec={...r,id:Date.now()+Math.random()};a.push(rec);save(a);fire();return{data:rec}},
+    async cancel(id,t,pin){const a=all();const i=a.findIndex(b=>b.id===id&&b.teacher===t);if(i<0)return{error:"denied"};a.splice(i,1);save(a);fire();return{}},
     subscribe(f){subs.add(f)}
   };
 }
@@ -199,8 +200,8 @@ function sbBackend(sb){
     name:"ออนไลน์ · อัปเดตสด",
     async list(date){const {data,error}=await sb.from("bookings").select("*").eq("booking_date",date);if(error)throw error;return data},
     async mine(t,from){const {data,error}=await sb.from("bookings").select("*").eq("teacher",t).gte("booking_date",from).order("booking_date").order("period").limit(50);if(error)throw error;return data},
-    async book(r){const {data,error}=await sb.from("bookings").insert(r).select().single();if(error)return{error:error.code==="23505"?"taken":error.code==="42501"?"ยังไม่เปิดให้จองวันนี้":error.message};return{data}},
-    async cancel(id,t){const {data,error}=await sb.rpc("cancel_booking",{p_id:id,p_teacher:t});if(error)return{error:error.message};return data?{}:{error:"denied"}},
+    async book(r,pin){const {data,error}=await sb.rpc("book_slot",{p_date:r.booking_date,p_room:r.room,p_period:r.period,p_teacher:r.teacher,p_note:r.note,p_pin:pin});if(error)return{error:error.message};if(data&&data.error)return{error:data.error};return{data}},
+    async cancel(id,t,pin){const {data,error}=await sb.rpc("cancel_booking_pin",{p_id:id,p_pin:pin});if(error)return{error:error.message};if(data&&data.error)return{error:data.error};return{}},
     subscribe(f){subs.add(f)}
   };
 }
@@ -210,7 +211,12 @@ function loadSb(){return new Promise((ok,no)=>{const s=document.createElement("s
 /* ---------- State ---------- */
 let api=null,rows=[],date=ymd(new Date()),busy=false;
 const me=()=>norm($("me").value);
-$("me").value=store.get("rb3_me","");$("note").value=store.get("rb3_note","");
+const pin=()=>$("pin").value.trim();
+const pinOk=v=>/^[0-9]{4,6}$/.test(v);
+const ERR={taken:"มีคนจองช่องนี้ไปก่อนแล้ว",closed:"ยังไม่เปิดให้จองวันนี้",wrong:"PIN ไม่ถูกต้อง",locked:"ใส่ PIN ผิดหลายครั้ง ชื่อนี้ถูกล็อก 15 นาที",bad_pin:"PIN ต้องเป็นตัวเลข 4–6 หลัก",no_name:"กรุณาใส่ชื่อครู",not_found:"ไม่พบการจองนี้ (อาจถูกยกเลิกไปแล้ว)",denied:"ยกเลิกได้เฉพาะการจองของตัวเอง"};
+const msg=e=>ERR[e]||e;
+$("me").value=store.get("rb3_me","");$("note").value=store.get("rb3_note","");$("pin").value=store.get("rb3_pin","");
+$("pin").addEventListener("change",()=>store.set("rb3_pin",pin()));
 $("me").addEventListener("change",()=>{store.set("rb3_me",me());setTimeout(()=>{render();loadMine()},300)});
 $("note").addEventListener("change",()=>store.set("rb3_note",$("note").value.trim()));
 
@@ -271,31 +277,35 @@ $("grid").addEventListener("click",async e=>{
   const b=rows.find(x=>x.room===r&&x.period===p);
   if(b)return showBooked(b);
   if(status(date)!=="ok"){toast(status(date)==="past"?"วันที่ผ่านมาแล้ว จองไม่ได้":"ยังไม่เปิดให้จองสัปดาห์นี้ เปิด "+thDate(opensOn(date)));return}
-  if(!me()){askName(()=>book(r,p));return}
+  if(!me()||!pinOk(pin())){askName(()=>book(r,p));return}
   book(r,p);
 });
 async function book(r,p){
   busy=true;
   const rec={booking_date:date,room:r,period:p,teacher:me(),note:$("note").value.trim()||null};
-  const res=await api.book(rec);busy=false;
+  const res=await api.book(rec,pin());busy=false;
   if(res.error==="taken"){toast(`ห้อง ${r} คาบ ${p} มีคนจองไปก่อนแล้ว`);return refresh()}
-  if(res.error){toast("จองไม่สำเร็จ: "+res.error);return}
+  if(res.error){toast("จองไม่สำเร็จ: "+msg(res.error));return}
   await refresh();
-  toast(`จองห้อง ${r} คาบ ${p} แล้ว`,"เลิกทำ",async()=>{await api.cancel(res.data.id,res.data.teacher);refresh()});
+  toast(`จองห้อง ${r} คาบ ${p} แล้ว`,"เลิกทำ",async()=>{const c=await api.cancel(res.data.id,res.data.teacher,pin());if(c.error)toast("เลิกทำไม่สำเร็จ: "+msg(c.error));refresh()});
 }
 function showBooked(b){
   const mine=me()&&b.teacher===me();
   open(`<h3>ห้อง ${esc(b.room)} · คาบ ${esc(b.period)}</h3><p>${esc(thDate(b.booking_date))}</p>
     <p style="margin-top:12px">จองโดย</p><div class="who">${esc(b.teacher)}</div>${b.note?`<p>${esc(b.note)}</p>`:""}
     <div class="acts"><button class="btn" data-x>ปิด</button>${mine?'<button class="btn dan" id="cx">ยกเลิกการจอง</button>':""}</div>`);
-  if(mine)$("cx").onclick=async()=>{close();const r=await api.cancel(b.id,b.teacher);toast(r.error?"ยกเลิกไม่สำเร็จ":"ยกเลิกการจองแล้ว");refresh()};
+  if(mine)$("cx").onclick=async()=>{close();if(!pinOk(pin())){askName(()=>doCancel(b));return}doCancel(b)};
 }
+async function doCancel(b){const r=await api.cancel(b.id,b.teacher,pin());toast(r.error?"ยกเลิกไม่สำเร็จ: "+msg(r.error):"ยกเลิกการจองแล้ว");refresh()}
 function askName(then){
-  open(`<h3>ใส่ชื่อครูก่อนจอง</h3><p>ระบบจะจำชื่อไว้ ครั้งต่อไปกดจองได้ทันที</p>
-    <label class="fld" style="margin-top:12px"><input id="nm" placeholder="เช่น ครูรัตนพล" style="color:var(--ink);background:var(--card);border-color:var(--line)"></label>
-    <div class="acts"><button class="btn" data-x>ยกเลิก</button><button class="btn pri" id="ok">จอง</button></div>`);
-  const go=()=>{const v=norm($("nm").value);if(!v)return $("nm").focus();$("me").value=v;store.set("rb3_me",v);close();then()};
-  $("ok").onclick=go;$("nm").addEventListener("keydown",e=>{if(e.key==="Enter")go()});setTimeout(()=>$("nm").focus(),30);
+  open(`<h3>ใส่ชื่อครูและ PIN</h3><p>ใช้ชื่อครั้งแรก = ตั้ง PIN ใหม่ (ตัวเลข 4–6 หลัก) จำไว้ใช้ทุกครั้ง เครื่องนี้จะจำไว้ให้</p>
+    <label class="fld" style="margin-top:12px"><span style="color:var(--mut)">ชื่อครู</span><input id="nm" placeholder="เช่น ครูรัตนพล" style="color:var(--ink);background:var(--card);border-color:var(--line)"></label>
+    <label class="fld" style="margin-top:10px"><span style="color:var(--mut)">PIN</span><input id="np" type="password" inputmode="numeric" maxlength="6" placeholder="••••" style="color:var(--ink);background:var(--card);border-color:var(--line)"></label>
+    <div class="acts"><button class="btn" data-x>ยกเลิก</button><button class="btn pri" id="ok">ตกลง</button></div>`);
+  $("nm").value=me();$("np").value=pin();
+  const go=()=>{const v=norm($("nm").value),k=$("np").value.trim();if(!v)return $("nm").focus();if(!pinOk(k)){$("np").focus();return toast(msg("bad_pin"))}
+    $("me").value=v;$("pin").value=k;store.set("rb3_me",v);store.set("rb3_pin",k);close();render();then()};
+  $("ok").onclick=go;[$("nm"),$("np")].forEach(x=>x.addEventListener("keydown",e=>{if(e.key==="Enter")go()}));setTimeout(()=>(me()?$("np"):$("nm")).focus(),30);
 }
 function open(html){$("box").innerHTML=html;$("dlg").hidden=false;$("box").querySelectorAll("[data-x]").forEach(x=>x.onclick=close)}
 function close(){$("dlg").hidden=true}
