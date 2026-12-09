@@ -10,16 +10,16 @@
 /* VOICE: ใช้งานจริงในห้องพักครู ชัด เร็ว ไม่รก
    IDEA: กระดานตารางเรียนหน้าห้องวิชาการ ห้อง × คาบ
    PICTURE: ตารางจองเองคือภาพหลัก กดช่องว่าง = จองทันที
-   COLOUR+TYPE: เขียวกระดานดำ + ขาว + ส้มแดงสำหรับ "ของฉัน"; Anuphan
-   LAYOUT: แถบหัวเขียวเต็มกว้าง → ตาราง → แดชบอร์ดรายชื่อครู */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101512);--ink:light-dark(#16201b,#e9efe9);--mut:light-dark(#5d6b63,#9aa9a0);--line:light-dark(#dfe5e1,#26302b);--board:light-dark(#1d5a45,#173f31);--board2:light-dark(#cfe5da,#1f4a3a);--taken:light-dark(#e4f0ea,#1b3328);--takenInk:light-dark(#174a38,#bfe3d1);--mine:#e2553a;--mineBg:light-dark(#fde9e3,#3a1c15);--card:light-dark(#f4f7f5,#161d19)}
+   COLOUR+TYPE: เขียวกระดานดำ + ขาว + สีประจำตัวครู; Anuphan
+   LAYOUT: แถบหัวเขียวเต็มกว้าง → ตาราง (รายวัน/สัปดาห์) → แดชบอร์ดรายชื่อครู */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101512);--ink:light-dark(#16201b,#e9efe9);--mut:light-dark(#5d6b63,#9aa9a0);--line:light-dark(#dfe5e1,#26302b);--board:light-dark(#1d5a45,#173f31);--board2:light-dark(#cfe5da,#1f4a3a);--mine:#e2553a;--card:light-dark(#f4f7f5,#161d19)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Anuphan,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3vw,40px) max(4vw,14px)}
 .wrap{max-width:1240px;margin:0 auto}
 h1,h2{margin:0;line-height:1.1;text-wrap:balance}h2{font-size:24px}
-button,input{font:inherit;color:inherit}
+button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--mine);outline-offset:2px}
 .scroll{overflow-x:auto}
 .toast-wrap{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;width:min(92vw,460px)}
@@ -30,35 +30,42 @@ button,input{font:inherit;color:inherit}
 
 <style>
 .top{background:var(--board);color:#fff}
+.top.admin{background:light-dark(#4a2a6b,#2e1a44)}
+.admbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
 .top h1{font-size:clamp(28px,4vw,44px);font-weight:700}
 .top .sub{opacity:.85;margin-top:4px}
 .ctl{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:20px}
 .fld{display:flex;flex-direction:column;gap:4px;font-size:14px}
 .fld span{opacity:.85}
-.fld input{height:46px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;padding:0 12px;font-size:16px}
+.fld input,.fld select{height:46px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.1);color:#fff;padding:0 12px;font-size:16px}
+.fld select option{color:#16201b;background:#fff}
 .fld input::placeholder{color:rgba(255,255,255,.6)}
 .fld input[type=date]{color-scheme:dark}
 .datebar{display:flex;gap:6px;align-items:end}
 .ib{height:46px;min-width:46px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;cursor:pointer;padding:0 12px}
 .ib:hover{background:rgba(255,255,255,.12)}
+.ib.on{background:#fff;color:var(--board);font-weight:700}
+.seg{display:flex;gap:0}.seg .ib:first-child{border-radius:10px 0 0 10px}.seg .ib:last-child{border-radius:0 10px 10px 0;margin-left:-1px}
 .datelabel{font-size:20px;font-weight:600;margin-top:18px}
 .win{margin-top:10px;font-size:15px;background:rgba(255,255,255,.12);border-radius:10px;padding:8px 12px;display:inline-block}
 .mode{display:inline-block;font-size:13px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.15);margin-left:8px;vertical-align:middle;font-weight:500}
 </style>
-<header class="top band">
+<header class="top band" id="top">
   <div class="wrap">
     <h1>จองห้องเรียน อาคาร 3</h1>
     <div class="sub">กดช่องที่ว่าง = จองทันที · กดช่องที่จองแล้วเพื่อดูรายละเอียด/ยกเลิก · ใช้ชื่อครั้งแรกให้ตั้ง PIN ของตัวเอง แล้วใช้ PIN เดิมทุกครั้ง</div>
     <div class="ctl">
-      <label class="fld" style="flex:1 1 200px"><span>ชื่อครูผู้จอง</span><input id="me" placeholder="เช่น ครูรัตนพล" autocomplete="name"></label>
+      <label class="fld" style="flex:1 1 200px"><span>ชื่อครูผู้จอง</span><select id="meSel"></select><input id="me" hidden placeholder="พิมพ์ชื่อ เช่น ครูสมชาย"></label>
       <label class="fld" style="flex:0 1 130px"><span>PIN 4–6 หลัก</span><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></label>
       <label class="fld" style="flex:1 1 160px"><span>ชั้น/วิชา (ไม่บังคับ)</span><input id="note" placeholder="เช่น ม.1/3 วิทย์"></label>
       <div class="datebar">
-        <button class="ib" id="prev" aria-label="วันก่อนหน้า">◀</button>
+        <button class="ib" id="prev" aria-label="ก่อนหน้า">◀</button>
         <label class="fld"><span>วันที่</span><input type="date" id="date"></label>
-        <button class="ib" id="next" aria-label="วันถัดไป">▶</button>
+        <button class="ib" id="next" aria-label="ถัดไป">▶</button>
         <button class="ib" id="today">วันนี้</button>
       </div>
+      <div class="seg" role="group" aria-label="มุมมอง"><button class="ib" id="vDay">รายวัน</button><button class="ib" id="vWeek">ทั้งสัปดาห์</button></div>
+      <button class="ib" id="adm">แอดมิน</button>
     </div>
     <div class="datelabel"><span id="dlabel"></span><span class="mode" id="mode">กำลังโหลด…</span></div>
     <div class="win" id="win"></div>
@@ -71,18 +78,28 @@ button,input{font:inherit;color:inherit}
 .stat b{display:block;font-size:clamp(26px,4vw,38px);line-height:1.1}
 .stat span{color:var(--mut);font-size:14px}
 .stat.m b{color:var(--mine)}
-table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:760px;table-layout:fixed}
-.grid col.rc{width:72px}
-.grid th{font-size:14px;color:var(--mut);font-weight:600;padding:4px}
-.grid th.room{text-align:left;font-size:18px;color:var(--ink);padding-right:10px;white-space:nowrap;position:sticky;left:0;background:var(--bg);z-index:1}
+table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:780px;table-layout:fixed}
+.grid col.rc{width:64px}
+.grid th{font-size:14px;color:var(--ink);font-weight:600;padding:4px;line-height:1.2}
+.grid th small{display:block;font-weight:400;color:var(--mut);font-size:12px;white-space:nowrap;margin-top:2px}
+.grid th.room{text-align:left;font-size:18px;padding-right:8px;white-space:nowrap;position:sticky;left:0;background:var(--bg);z-index:1}
 .cell{width:100%;height:58px;border-radius:10px;border:1.5px dashed var(--line);background:transparent;cursor:pointer;font-size:13px;line-height:1.25;padding:4px 6px;color:var(--mut);transition:background .15s}
 .cell:hover{background:var(--card);border-color:var(--board2)}
 .cell.lock{cursor:not-allowed;opacity:.5;border-style:solid;background:var(--card)}
-.cell.t{border:0;background:light-dark(hsl(var(--h) 80% 90%),hsl(var(--h) 40% 22%));color:light-dark(hsl(var(--h) 70% 24%),hsl(var(--h) 75% 84%));font-weight:600}
+.t,.chip{background:light-dark(hsl(var(--h,150) 80% 90%),hsl(var(--h,150) 40% 22%));color:light-dark(hsl(var(--h,150) 70% 24%),hsl(var(--h,150) 75% 84%))}
+.cell.t{border:0;font-weight:600}
 .cell.mine{box-shadow:inset 0 0 0 2.5px currentColor}
-.cell.mine .nm::before{content:"★ "}
+.mine .nm::before{content:"★ "}
 .cell small{display:block;font-weight:400;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cell .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.wk{min-width:720px}
+.wk th.dh button{border:0;background:none;cursor:pointer;font-weight:600;color:var(--ink);padding:6px;border-radius:8px;width:100%;line-height:1.2}
+.wk th.dh button:hover{background:var(--card)}
+.wk th.dh.today button{background:var(--board);color:#fff}
+.wk td{vertical-align:top;background:var(--card);border-radius:10px;padding:6px;min-height:54px;height:54px}
+.wk .bk{display:block;border-radius:7px;padding:3px 7px;margin-bottom:4px;font-size:13px;line-height:1.3;cursor:pointer;border:0;width:100%;text-align:left}
+.wk .bk b{font-weight:700}
+.wk .bk.mine{box-shadow:inset 0 0 0 2px currentColor}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:10px}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
 .note{font-size:13px;color:var(--mut)}
@@ -92,13 +109,14 @@ table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:760p
     <div class="stats">
       <div class="stat"><b id="sFree">–</b><span>ช่องว่าง</span></div>
       <div class="stat"><b id="sTaken">–</b><span>จองแล้ว</span></div>
-      <div class="stat m"><b id="sMine">–</b><span>ของฉันวันนี้</span></div>
+      <div class="stat m"><b id="sMine">–</b><span id="sMineL">ของฉัน</span></div>
     </div>
     <div class="scroll"><table class="grid" id="grid" aria-label="ตารางจองห้อง"></table></div>
     <div class="legend">
       <span><i style="border:1.5px dashed var(--line)"></i>ว่าง</span>
       <span><i style="background:linear-gradient(90deg,hsl(20 80% 85%),hsl(140 80% 85%),hsl(260 80% 88%))"></i>ครูแต่ละคนมีสีของตัวเอง</span>
       <span><i style="box-shadow:inset 0 0 0 2px var(--ink)"></i>★ ที่ฉันจอง</span>
+      <span id="wkHint" hidden>มุมมองสัปดาห์: กดชื่อวันเพื่อไปจองวันนั้น</span>
     </div>
     <p class="note" id="demoNote" hidden>โหมดทดลอง: การจองเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ใส่ค่า Supabase ในไฟล์เพื่อให้ครูทุกคนเห็นข้อมูลเดียวกัน</p>
   </div>
@@ -110,11 +128,11 @@ table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:760p
 .tlist{list-style:none;margin:14px 0 0;padding:0}
 .tlist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
 .tlist .who{font-weight:600;flex:1 1 140px}
-.chip{font-size:13px;background:light-dark(hsl(var(--h,150) 80% 90%),hsl(var(--h,150) 40% 22%));color:light-dark(hsl(var(--h,150) 70% 24%),hsl(var(--h,150) 75% 84%));border-radius:99px;padding:3px 10px;white-space:nowrap}
-.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;background:hsl(var(--h) 65% 50%);vertical-align:0}
+.chip{font-size:13px;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;background:hsl(var(--h) 65% 50%)}
 .empty{color:var(--mut);padding:14px 0;border-top:1px solid var(--line)}
-.rbar{display:grid;grid-template-columns:52px minmax(0,1fr) 44px;gap:10px;align-items:center;padding:6px 0;font-size:15px}
-.rbar .tr{height:12px;background:var(--card);border-radius:99px;overflow:hidden}
+.rbar{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:10px;align-items:center;padding:6px 0;font-size:15px}
+.rbar .tr{height:12px;background:var(--bg);border-radius:99px;overflow:hidden}
 .rbar .tr div{height:100%;background:var(--board);border-radius:99px}
 .rbar .n{text-align:right;color:var(--mut);white-space:nowrap}
 .sec{background:var(--card)}
@@ -122,7 +140,7 @@ table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:760p
 <section class="band sec">
   <div class="wrap dash">
     <div>
-      <h2>ครูที่จองวันนี้</h2>
+      <h2 id="tHead">ครูที่จองวันนี้</h2>
       <ul class="tlist" id="tlist"></ul>
     </div>
     <div>
@@ -137,10 +155,13 @@ table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:760p
 <style>
 .dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
 .dlg[hidden]{display:none}
-.box{background:var(--bg);border-radius:16px;padding:22px;width:min(420px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.box{background:var(--bg);border-radius:16px;padding:22px;width:min(440px,100%);box-shadow:0 20px 60px rgba(0,0,0,.3);max-height:90vh;overflow:auto}
 .box h3{margin:0 0 6px;font-size:22px}
 .box p{margin:4px 0;color:var(--mut)}
 .box .who{font-size:20px;color:var(--ink);font-weight:600}
+.box .fld input,.box .fld select{color:var(--ink);background:var(--card);border-color:var(--line)}
+.box .fld select option{background:var(--bg);color:var(--ink)}
+.box textarea{width:100%;height:260px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px;font:15px/1.5 inherit;font-family:inherit}
 .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 .btn{height:46px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
 .btn.pri{background:var(--board);color:#fff;border:0}
@@ -155,53 +176,73 @@ table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:760p
 /* ===== ตั้งค่า Supabase (เว้นว่าง = โหมดทดลองในเครื่อง) ===== */
 const SUPABASE_URL = "https://yfglsapfxtredrypqjda.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_EoxhCL1FqB6_n9u93b4VgQ_sNlK0h5H";
+
+/* ===== รายชื่อครู (เพิ่ม/ลบชื่อได้ที่นี่) ===== */
+const TEACHERS = ["ครูรัตนพล","ครูพิมพ์พลอย","ครูพรรณี","ครูภัฐธีรา","ครูนพรัตน์","ครูนวรัตน์","ครูณัฐริกา","ครูศิริกมล","ครูฐิติวรดา","ครูภัทรนันท์","ครูนิลนิกา","ครูอภิสิทธิ์","ครูฟ้าชนก","ครูนิตทิยา"];
+
+/* ===== ห้อง และเวลาคาบ ===== */
+const ROOMS = ["305","308","312","313","314","315","317","318","327","328"];
+const TIMES = ["08.30–09.20","09.20–10.10","10.10–11.00","11.00–11.50","11.50–12.40","12.40–13.30","13.30–14.20","14.20–15.10"];
 </script>
 <script>
 {
-const ROOMS=["305","308","312","313","314","315","317","318","327","328"];
-const PERIODS=[1,2,3,4,5,6,7,8];
+const PERIODS=TIMES.map((_,i)=>i+1);
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
 const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const parse=s=>{const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const addD=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+n);return ymd(d)};
+const monday=s=>{const d=parse(s);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)};
 const thDate=s=>parse(s).toLocaleDateString("th-TH",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 const thShort=s=>parse(s).toLocaleDateString("th-TH",{weekday:"short",day:"numeric",month:"short"});
+const thLine=s=>{const d=parse(s);return d.toLocaleDateString("th-TH",{weekday:"long"})+"ที่ "+d.getDate()+" "+d.toLocaleDateString("th-TH",{month:"short"})};
 const store={get(k,d){try{return localStorage.getItem(k)??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const todayS=()=>ymd(new Date());
-const maxBook=()=>{const t=new Date();t.setDate(t.getDate()+1);t.setDate(t.getDate()+(6-(t.getDay()+6)%7));return ymd(t)};
-const opensOn=d=>{const x=parse(d);x.setDate(x.getDate()-((x.getDay()+6)%7)-1);return ymd(x)};
+const maxBook=()=>addD(monday(addD(todayS(),1)),6);
+const opensOn=d=>addD(monday(d),-1);
 const status=d=>d<todayS()?"past":d>maxBook()?"notyet":"ok";
-const norm=s=>s.trim().replace(/\s+/g," ");
+const norm=s=>String(s||"").trim().replace(/\s+/g," ");
 const hue=s=>{let x=2166136261;for(const c of String(s))x=Math.imul(x^c.codePointAt(0),16777619);return Math.round(((x>>>0)*0.618033988749895)%1*360)};
+const ranges=ps=>{ps=[...ps].sort((a,b)=>a-b);const out=[];let s=ps[0],p=ps[0];for(const x of ps.slice(1)){if(x===p+1){p=x;continue}out.push(s===p?""+s:s+"-"+p);s=p=x}if(ps.length)out.push(s===p?""+s:s+"-"+p);return out.join(", ")};
 
 /* ---------- Backends ---------- */
 function localBackend(){
   const K="rb3_bookings";
   const all=()=>{try{return JSON.parse(store.get(K,"[]"))}catch(e){return []}};
   const save=a=>store.set(K,JSON.stringify(a));
-  const subs=new Set();
-  const fire=()=>subs.forEach(f=>f());
+  const subs=new Set();const fire=()=>subs.forEach(f=>f());
   window.addEventListener("storage",e=>{if(e.key===K)fire()});
   return{
     name:"โหมดทดลอง",
-    async list(date){return all().filter(b=>b.booking_date===date)},
+    async range(a,b){return all().filter(x=>x.booking_date>=a&&x.booking_date<=b)},
     async mine(t,from){return all().filter(b=>b.teacher===t&&b.booking_date>=from).sort((a,b)=>(a.booking_date+a.period).localeCompare(b.booking_date+b.period))},
-    async book(r,pin){const a=all();if(a.some(b=>b.booking_date===r.booking_date&&b.room===r.room&&b.period===r.period))return{error:"taken"};const rec={...r,id:Date.now()+Math.random()};a.push(rec);save(a);fire();return{data:rec}},
-    async cancel(id,t,pin){const a=all();const i=a.findIndex(b=>b.id===id&&b.teacher===t);if(i<0)return{error:"denied"};a.splice(i,1);save(a);fire();return{}},
+    async book(r){const a=all();if(a.some(b=>b.booking_date===r.booking_date&&b.room===r.room&&b.period===r.period))return{error:"taken"};const rec={...r,id:Date.now()+Math.random()};a.push(rec);save(a);fire();return{data:rec}},
+    async cancel(id){const a=all();const i=a.findIndex(b=>b.id===id);if(i<0)return{error:"not_found"};a.splice(i,1);save(a);fire();return{}},
+    async adminLogin(p){return p?{}:{error:"wrong"}},
+    async adminCancel(id){return this.cancel(id)},
+    async adminBook(r){return this.book(r)},
+    async adminPins(){return{data:[]}},
+    async adminReset(){return{}},
     subscribe(f){subs.add(f)}
   };
 }
 function sbBackend(sb){
   const subs=new Set();
+  const call=async(fn,args)=>{const {data,error}=await sb.rpc(fn,args);if(error)return{error:error.message};if(data&&data.error)return{error:data.error};return{data}};
   sb.channel("bookings-live").on("postgres_changes",{event:"*",schema:"public",table:"bookings"},()=>subs.forEach(f=>f())).subscribe();
   setInterval(()=>subs.forEach(f=>f()),30000);
   return{
     name:"ออนไลน์ · อัปเดตสด",
-    async list(date){const {data,error}=await sb.from("bookings").select("*").eq("booking_date",date);if(error)throw error;return data},
+    async range(a,b){const {data,error}=await sb.from("bookings").select("*").gte("booking_date",a).lte("booking_date",b);if(error)throw error;return data},
     async mine(t,from){const {data,error}=await sb.from("bookings").select("*").eq("teacher",t).gte("booking_date",from).order("booking_date").order("period").limit(50);if(error)throw error;return data},
     async book(r,pin){const {data,error}=await sb.rpc("book_slot",{p_date:r.booking_date,p_room:r.room,p_period:r.period,p_teacher:r.teacher,p_note:r.note,p_pin:pin});if(error)return{error:error.message};if(data&&data.error)return{error:data.error};return{data}},
-    async cancel(id,t,pin){const {data,error}=await sb.rpc("cancel_booking_pin",{p_id:id,p_pin:pin});if(error)return{error:error.message};if(data&&data.error)return{error:data.error};return{}},
+    async cancel(id,pin){return call("cancel_booking_pin",{p_id:id,p_pin:pin})},
+    async adminLogin(p){return call("admin_login",{p_pass:p})},
+    async adminCancel(id,p){return call("admin_cancel",{p_id:id,p_pass:p})},
+    async adminBook(r,p){return call("admin_book",{p_date:r.booking_date,p_room:r.room,p_period:r.period,p_teacher:r.teacher,p_note:r.note,p_pass:p})},
+    async adminPins(p){const r=await call("admin_pins",{p_pass:p});return r.error?r:{data:r.data.pins}},
+    async adminReset(t,p){return call("admin_reset_pin",{p_teacher:t,p_pass:p})},
     subscribe(f){subs.add(f)}
   };
 }
@@ -209,73 +250,128 @@ function fixUrl(u){u=u.trim();const m=u.match(/supabase\.com\/dashboard\/project
 function loadSb(){return new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js";s.onload=()=>ok(window.supabase.createClient(fixUrl(SUPABASE_URL),SUPABASE_ANON_KEY.trim()));s.onerror=no;document.head.appendChild(s)})}
 
 /* ---------- State ---------- */
-let api=null,rows=[],date=ymd(new Date()),busy=false;
+let api=null,rows=[],date=todayS(),view=store.get("rb3_view","day")==="week"?"week":"day",busy=false;
 const me=()=>norm($("me").value);
 const pin=()=>$("pin").value.trim();
+const ss={get(k){try{return sessionStorage.getItem(k)||""}catch(e){return ""}},set(k,v){try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
+let adminPass=ss.get("rb3_admin");
+const isAdmin=()=>!!adminPass;
 const pinOk=v=>/^[0-9]{4,6}$/.test(v);
-const ERR={taken:"มีคนจองช่องนี้ไปก่อนแล้ว",closed:"ยังไม่เปิดให้จองวันนี้",wrong:"PIN ไม่ถูกต้อง",locked:"ใส่ PIN ผิดหลายครั้ง ชื่อนี้ถูกล็อก 15 นาที",bad_pin:"PIN ต้องเป็นตัวเลข 4–6 หลัก",no_name:"กรุณาใส่ชื่อครู",not_found:"ไม่พบการจองนี้ (อาจถูกยกเลิกไปแล้ว)",denied:"ยกเลิกได้เฉพาะการจองของตัวเอง"};
+const ERR={taken:"มีคนจองช่องนี้ไปก่อนแล้ว",closed:"ยังไม่เปิดให้จองวันนี้",wrong:"PIN ไม่ถูกต้อง",locked:"ใส่รหัสผิดหลายครั้ง ถูกล็อก 15 นาที",unset:"ยังไม่ได้ตั้งรหัสแอดมินใน Supabase",bad_pin:"PIN ต้องเป็นตัวเลข 4–6 หลัก",no_name:"กรุณาเลือกชื่อครู",not_found:"ไม่พบการจองนี้ (อาจถูกยกเลิกไปแล้ว)"};
 const msg=e=>ERR[e]||e;
+const range=()=>view==="week"?[monday(date),addD(monday(date),4)]:[date,date];
+const nameList=()=>[...new Set([...TEACHERS,...rows.map(b=>b.teacher)])].sort((a,b)=>a.localeCompare(b,"th"));
+
+/* name select (used in header and dialog) */
+function fillSel(sel,input,val){
+  const L=nameList();
+  sel.innerHTML='<option value="">— เลือกชื่อ —</option>'+L.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join("")+'<option value="__other">+ ชื่ออื่น (พิมพ์เอง)</option>';
+  if(!val){sel.value="";input.hidden=true}
+  else if(L.includes(val)){sel.value=val;input.hidden=true}
+  else{sel.value="__other";input.hidden=false;input.value=val}
+}
+function selVal(sel,input){return sel.value==="__other"?norm(input.value):sel.value}
+function setMe(v){$("me").value=v;store.set("rb3_me",v);fillSel($("meSel"),$("meOther"),v)}
+/* header: #me holds the value; an extra visible input for "other" */
+const other=document.createElement("input");other.id="meOther";other.hidden=true;other.placeholder="พิมพ์ชื่อ เช่น ครูสมชาย";$("me").after(other);
+$("meSel").addEventListener("change",()=>{const s=$("meSel");if(s.value==="__other"){other.hidden=false;other.value="";other.focus();return}other.hidden=true;$("me").value=s.value;store.set("rb3_me",s.value);setTimeout(()=>{render();loadMine()},300)});
+other.addEventListener("change",()=>{$("me").value=norm(other.value);store.set("rb3_me",me());setTimeout(()=>{render();loadMine()},300)});
 $("me").value=store.get("rb3_me","");$("note").value=store.get("rb3_note","");$("pin").value=store.get("rb3_pin","");
 $("pin").addEventListener("change",()=>store.set("rb3_pin",pin()));
-$("me").addEventListener("change",()=>{store.set("rb3_me",me());setTimeout(()=>{render();loadMine()},300)});
 $("note").addEventListener("change",()=>store.set("rb3_note",$("note").value.trim()));
 
-function setDate(d){date=d;$("date").value=d;$("dlabel").textContent=thDate(d);winText();refresh()}
-function winText(){const s=status(date);
-  $("win").textContent=s==="past"?"วันนี้ผ่านไปแล้ว ดูได้อย่างเดียว":s==="notyet"?"ยังไม่เปิดจอง · เปิดให้จองสัปดาห์นี้ "+thDate(opensOn(date)):"เปิดให้จองได้ถึง "+thDate(maxBook())}
+function setDate(d){date=d;$("date").value=d;label();refresh()}
+function label(){
+  if(view==="week"){const[a,b]=range();$("dlabel").textContent="สัปดาห์ "+thShort(a)+" – "+thShort(b)+" "+(parse(b).getFullYear()+543)}
+  else $("dlabel").textContent=thDate(date);
+  const s=status(view==="week"?addD(monday(date),4):date),w=view==="week"?monday(date):date;
+  $("win").textContent=view==="week"?(status(w)==="notyet"?"สัปดาห์นี้ยังไม่เปิดจอง · เปิด "+thDate(opensOn(w)):"เปิดให้จองได้ถึง "+thDate(maxBook())):
+    s==="past"?"วันนี้ผ่านไปแล้ว ดูได้อย่างเดียว":s==="notyet"?"ยังไม่เปิดจอง · เปิดให้จองสัปดาห์นี้ "+thDate(opensOn(date)):"เปิดให้จองได้ถึง "+thDate(maxBook());
+  $("vDay").classList.toggle("on",view==="day");$("vWeek").classList.toggle("on",view==="week");
+  $("prev").setAttribute("aria-label",view==="week"?"สัปดาห์ก่อน":"วันก่อนหน้า");$("next").setAttribute("aria-label",view==="week"?"สัปดาห์ถัดไป":"วันถัดไป");
+  $("wkHint").hidden=view!=="week";
+  $("top").classList.toggle("admin",isAdmin());$("adm").classList.toggle("on",isAdmin());$("adm").textContent=isAdmin()?"แอดมิน ✓":"แอดมิน";
+  if(isAdmin())$("win").textContent="โหมดแอดมิน · จองแทนครูและยกเลิกได้ทุกช่อง ทุกวัน";
+}
+function setView(v){view=v;store.set("rb3_view",v);label();refresh()}
+$("vDay").onclick=()=>setView("day");$("vWeek").onclick=()=>setView("week");
 $("date").addEventListener("change",e=>{if(e.target.value)setDate(e.target.value)});
-$("prev").onclick=()=>{const d=parse(date);d.setDate(d.getDate()-1);setDate(ymd(d))};
-$("next").onclick=()=>{const d=parse(date);d.setDate(d.getDate()+1);setDate(ymd(d))};
-$("today").onclick=()=>setDate(ymd(new Date()));
+$("prev").onclick=()=>setDate(addD(date,view==="week"?-7:-1));
+$("next").onclick=()=>setDate(addD(date,view==="week"?7:1));
+$("today").onclick=()=>setDate(todayS());
 
 async function refresh(){
   if(!api)return;
-  const d=date;
-  try{const r=await api.list(d);if(d===date){rows=r;render()}}
+  const [a,b]=range(),key=a+b;
+  try{const r=await api.range(a,b);const [a2,b2]=range();if(key===a2+b2){rows=r;render()}}
   catch(e){toast("โหลดข้อมูลไม่สำเร็จ: "+(e.message||e))}
   loadMine();
 }
 async function loadMine(){
   const t=me(),ul=$("mylist");
-  if(!t){ul.innerHTML='<li class="empty">ใส่ชื่อครูด้านบนเพื่อดูการจองของคุณ</li>';return}
+  if(!t){ul.innerHTML='<li class="empty">เลือกชื่อครูด้านบนเพื่อดูการจองของคุณ</li>';return}
   try{
-    const r=await api.mine(t,ymd(new Date()));
-    ul.innerHTML=r.length?r.map(b=>`<li><span class="who">${esc(thShort(b.booking_date))}</span><span class="chip" style="--h:${hue(t)}">ห้อง ${esc(b.room)} · คาบ ${esc(b.period)}</span></li>`).join(""):'<li class="empty">ยังไม่มีการจองที่จะถึง</li>';
+    const r=await api.mine(t,todayS());
+    ul.innerHTML=r.length?r.map(b=>`<li style="--h:${hue(t)}"><span class="who">${esc(thShort(b.booking_date))}</span><span class="chip">ห้อง ${esc(b.room)} · คาบ ${esc(b.period)}</span></li>`).join(""):'<li class="empty">ยังไม่มีการจองที่จะถึง</li>';
   }catch(e){ul.innerHTML='<li class="empty">โหลดไม่สำเร็จ</li>'}
 }
 
 /* ---------- Render ---------- */
 function render(){
+  if(document.activeElement!==$("meSel"))fillSel($("meSel"),other,me());
+  const m=me();
+  if(view==="week")renderWeek(m);else renderDay(m);
+  const days=view==="week"?5:1,total=ROOMS.length*PERIODS.length*days;
+  const inRooms=rows.filter(b=>ROOMS.includes(b.room));
+  $("sFree").textContent=total-inRooms.length;$("sTaken").textContent=inRooms.length;
+  $("sMine").textContent=inRooms.filter(b=>m&&b.teacher===m).length;$("sMineL").textContent=view==="week"?"ของฉันสัปดาห์นี้":"ของฉันวันนี้";
+  $("tHead").textContent=view==="week"?"ครูที่จองสัปดาห์นี้":"ครูที่จองวันนี้";
+  const by={};inRooms.forEach(b=>(by[b.teacher]=by[b.teacher]||[]).push(b));
+  const names=Object.keys(by).sort((a,b)=>a.localeCompare(b,"th"));
+  $("tlist").innerHTML=names.length?names.map(n=>{
+    const list=by[n].sort((a,b)=>a.booking_date.localeCompare(b.booking_date)||a.period-b.period||a.room.localeCompare(b.room));
+    const g={};list.forEach(x=>{const k=x.booking_date+"|"+x.room;(g[k]=g[k]||[]).push(x.period)});
+    return `<li style="--h:${hue(n)}"><span class="who"><span class="dot"></span>${esc(n)}${n===m?" ★":""}</span>${Object.entries(g).map(([k,ps])=>{const [d,r]=k.split("|");return `<span class="chip">${view==="week"?esc(parse(d).toLocaleDateString("th-TH",{weekday:"short"}))+" ":""}${esc(r)} · คาบ ${esc(ranges(ps))}</span>`}).join("")}</li>`;
+  }).join(""):`<li class="empty">${view==="week"?"สัปดาห์นี้":"วันนี้"}ยังไม่มีใครจองห้อง</li>`;
+  const cap=PERIODS.length*days;
+  $("rbars").innerHTML=ROOMS.map(r=>{const n=inRooms.filter(b=>b.room===r).length;
+    return `<div class="rbar"><b>${r}</b><div class="tr"><div style="width:${n/cap*100}%"></div></div><span class="n">${n}/${cap}</span></div>`}).join("");
+}
+function renderDay(m){
   const map={};rows.forEach(b=>map[b.room+"_"+b.period]=b);
-  const m=me(),lock=status(date)!=="ok",lockTxt=status(date)==="past"?"–":"ยังไม่เปิด";
-  let h='<colgroup><col class="rc">'+PERIODS.map(()=>'<col>').join('')+'</colgroup><thead><tr><th class="room">ห้อง</th>'+PERIODS.map(p=>`<th>คาบ ${p}</th>`).join("")+"</tr></thead><tbody>";
+  const st=status(date),lock=st!=="ok"&&!isAdmin(),lockTxt=st==="past"?"–":"ยังไม่เปิด";
+  let h='<colgroup><col class="rc">'+PERIODS.map(()=>'<col>').join('')+'</colgroup><thead><tr><th class="room">ห้อง</th>'+PERIODS.map(p=>`<th>คาบ ${p}<small>${TIMES[p-1]}</small></th>`).join("")+"</tr></thead><tbody>";
   h+=ROOMS.map(r=>`<tr><th class="room" scope="row">${r}</th>`+PERIODS.map(p=>{
     const b=map[r+"_"+p];
     if(!b)return lock?`<td><button class="cell lock" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} ยังจองไม่ได้">${lockTxt}</button></td>`:`<td><button class="cell" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} ว่าง">ว่าง</button></td>`;
     const mine=m&&b.teacher===m;
     return `<td><button class="cell t${mine?" mine":""}" style="--h:${hue(b.teacher)}" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} จองโดย ${esc(b.teacher)}"><span class="nm">${esc(b.teacher)}</span>${b.note?`<small>${esc(b.note)}</small>`:""}</button></td>`;
   }).join("")+"</tr>").join("")+"</tbody>";
-  $("grid").innerHTML=h;
-  const total=ROOMS.length*PERIODS.length,mineN=rows.filter(b=>m&&b.teacher===m).length;
-  $("sFree").textContent=total-rows.length;$("sTaken").textContent=rows.length;$("sMine").textContent=mineN;
-
-  const by={};rows.forEach(b=>(by[b.teacher]=by[b.teacher]||[]).push(b));
-  const names=Object.keys(by).sort((a,b)=>a.localeCompare(b,"th"));
-  $("tlist").innerHTML=names.length?names.map(n=>{
-    const list=by[n].sort((a,b)=>a.period-b.period||a.room.localeCompare(b.room));
-    return `<li style="--h:${hue(n)}"><span class="who"><span class="dot"></span>${esc(n)}${n===m?" ★":""}</span>${list.map(b=>`<span class="chip">${esc(b.room)} · คาบ ${esc(b.period)}</span>`).join("")}</li>`;
-  }).join(""):'<li class="empty">วันนี้ยังไม่มีใครจองห้อง</li>';
-
-  $("rbars").innerHTML=ROOMS.map(r=>{const n=rows.filter(b=>b.room===r).length;
-    return `<div class="rbar"><b>${r}</b><div class="tr"><div style="width:${n/PERIODS.length*100}%"></div></div><span class="n">${n}/8</span></div>`}).join("");
+  const g=$("grid");g.className="grid";g.innerHTML=h;
+}
+function renderWeek(m){
+  const days=[0,1,2,3,4].map(i=>addD(monday(date),i)),t=todayS();
+  let h='<colgroup><col class="rc">'+days.map(()=>'<col>').join('')+'</colgroup><thead><tr><th class="room">ห้อง</th>'+days.map(d=>`<th class="dh${d===t?" today":""}"><button data-d="${d}">${esc(thShort(d))}</button></th>`).join("")+"</tr></thead><tbody>";
+  h+=ROOMS.map(r=>`<tr><th class="room" scope="row">${r}</th>`+days.map(d=>{
+    const list=rows.filter(b=>b.booking_date===d&&b.room===r);
+    const by={};list.forEach(b=>(by[b.teacher]=by[b.teacher]||[]).push(b));
+    const items=Object.entries(by).sort((a,b)=>Math.min(...a[1].map(x=>x.period))-Math.min(...b[1].map(x=>x.period)));
+    return `<td>${items.map(([n,bs])=>`<button class="bk t${m&&n===m?" mine":""}" style="--h:${hue(n)}" data-d="${d}" data-r="${r}" data-p="${bs[0].period}"><b>คาบ ${esc(ranges(bs.map(x=>x.period)))}</b> <span class="nm">${esc(n)}</span></button>`).join("")}</td>`;
+  }).join("")+"</tr>").join("")+"</tbody>";
+  const g=$("grid");g.className="grid wk";g.innerHTML=h;
 }
 
 /* ---------- Actions ---------- */
 $("grid").addEventListener("click",async e=>{
+  const dh=e.target.closest("th.dh button");
+  if(dh){view="day";store.set("rb3_view","day");setDate(dh.dataset.d);return}
+  const bk=e.target.closest(".bk");
+  if(bk){const b=rows.find(x=>x.booking_date===bk.dataset.d&&x.room===bk.dataset.r&&x.period===+bk.dataset.p);if(b)showBooked(b);return}
   const c=e.target.closest(".cell");if(!c||busy)return;
   const r=c.dataset.r,p=+c.dataset.p;
-  const b=rows.find(x=>x.room===r&&x.period===p);
+  const b=rows.find(x=>x.booking_date===date&&x.room===r&&x.period===p);
   if(b)return showBooked(b);
+  if(isAdmin())return adminBookDlg(r,p);
   if(status(date)!=="ok"){toast(status(date)==="past"?"วันที่ผ่านมาแล้ว จองไม่ได้":"ยังไม่เปิดให้จองสัปดาห์นี้ เปิด "+thDate(opensOn(date)));return}
   if(!me()||!pinOk(pin())){askName(()=>book(r,p));return}
   book(r,p);
@@ -287,40 +383,81 @@ async function book(r,p){
   if(res.error==="taken"){toast(`ห้อง ${r} คาบ ${p} มีคนจองไปก่อนแล้ว`);return refresh()}
   if(res.error){toast("จองไม่สำเร็จ: "+msg(res.error));return}
   await refresh();
-  toast(`จองห้อง ${r} คาบ ${p} แล้ว`,"เลิกทำ",async()=>{const c=await api.cancel(res.data.id,res.data.teacher,pin());if(c.error)toast("เลิกทำไม่สำเร็จ: "+msg(c.error));refresh()});
+  toast(`จองห้อง ${r} คาบ ${p} แล้ว`,"เลิกทำ",async()=>{const c=await api.cancel(res.data.id,pin());if(c.error)toast("เลิกทำไม่สำเร็จ: "+msg(c.error));refresh()});
 }
 function showBooked(b){
   const mine=me()&&b.teacher===me();
-  open(`<h3>ห้อง ${esc(b.room)} · คาบ ${esc(b.period)}</h3><p>${esc(thDate(b.booking_date))}</p>
+  open(`<h3>ห้อง ${esc(b.room)} · คาบ ${esc(b.period)} <span style="font-size:15px;color:var(--mut);font-weight:400">${esc(TIMES[b.period-1]||"")}</span></h3><p>${esc(thDate(b.booking_date))}</p>
     <p style="margin-top:12px">จองโดย</p><div class="who">${esc(b.teacher)}</div>${b.note?`<p>${esc(b.note)}</p>`:""}
-    <div class="acts"><button class="btn" data-x>ปิด</button>${mine?'<button class="btn dan" id="cx">ยกเลิกการจอง</button>':""}</div>`);
-  if(mine)$("cx").onclick=async()=>{close();if(!pinOk(pin())){askName(()=>doCancel(b));return}doCancel(b)};
+    <div class="acts"><button class="btn" data-x>ปิด</button>${isAdmin()?'<button class="btn dan" id="ax">ยกเลิก (แอดมิน)</button>':mine?'<button class="btn dan" id="cx">ยกเลิกการจอง</button>':""}</div>`);
+  if(isAdmin()){$("ax").onclick=async()=>{close();const r=await api.adminCancel(b.id,adminPass);adminErr(r);toast(r.error?"ยกเลิกไม่สำเร็จ: "+msg(r.error):"ยกเลิกการจองแล้ว (แอดมิน)");refresh()};return}
+  if(mine)$("cx").onclick=()=>{close();if(!pinOk(pin())){askName(()=>doCancel(b));return}doCancel(b)};
 }
-async function doCancel(b){const r=await api.cancel(b.id,b.teacher,pin());toast(r.error?"ยกเลิกไม่สำเร็จ: "+msg(r.error):"ยกเลิกการจองแล้ว");refresh()}
+async function doCancel(b){const r=await api.cancel(b.id,pin());toast(r.error?"ยกเลิกไม่สำเร็จ: "+msg(r.error):"ยกเลิกการจองแล้ว");refresh()}
 function askName(then){
-  open(`<h3>ใส่ชื่อครูและ PIN</h3><p>ใช้ชื่อครั้งแรก = ตั้ง PIN ใหม่ (ตัวเลข 4–6 หลัก) จำไว้ใช้ทุกครั้ง เครื่องนี้จะจำไว้ให้</p>
-    <label class="fld" style="margin-top:12px"><span style="color:var(--mut)">ชื่อครู</span><input id="nm" placeholder="เช่น ครูรัตนพล" style="color:var(--ink);background:var(--card);border-color:var(--line)"></label>
-    <label class="fld" style="margin-top:10px"><span style="color:var(--mut)">PIN</span><input id="np" type="password" inputmode="numeric" maxlength="6" placeholder="••••" style="color:var(--ink);background:var(--card);border-color:var(--line)"></label>
+  open(`<h3>เลือกชื่อและใส่ PIN</h3><p>ใช้ชื่อครั้งแรก = ตั้ง PIN ใหม่ (ตัวเลข 4–6 หลัก) จำไว้ใช้ทุกครั้ง เครื่องนี้จะจำไว้ให้</p>
+    <label class="fld" style="margin-top:12px"><span style="color:var(--mut)">ชื่อครู</span><select id="nmSel"></select><input id="nm" hidden placeholder="พิมพ์ชื่อ เช่น ครูสมชาย"></label>
+    <label class="fld" style="margin-top:10px"><span style="color:var(--mut)">PIN</span><input id="np" type="password" inputmode="numeric" maxlength="6" placeholder="••••"></label>
     <div class="acts"><button class="btn" data-x>ยกเลิก</button><button class="btn pri" id="ok">ตกลง</button></div>`);
-  $("nm").value=me();$("np").value=pin();
-  const go=()=>{const v=norm($("nm").value),k=$("np").value.trim();if(!v)return $("nm").focus();if(!pinOk(k)){$("np").focus();return toast(msg("bad_pin"))}
-    $("me").value=v;$("pin").value=k;store.set("rb3_me",v);store.set("rb3_pin",k);close();render();then()};
-  $("ok").onclick=go;[$("nm"),$("np")].forEach(x=>x.addEventListener("keydown",e=>{if(e.key==="Enter")go()}));setTimeout(()=>(me()?$("np"):$("nm")).focus(),30);
+  fillSel($("nmSel"),$("nm"),me());$("np").value=pin();
+  $("nmSel").onchange=()=>{const o=$("nmSel").value==="__other";$("nm").hidden=!o;if(o)$("nm").focus()};
+  const go=()=>{const v=selVal($("nmSel"),$("nm")),k=$("np").value.trim();if(!v){toast(msg("no_name"));return}if(!pinOk(k)){$("np").focus();return toast(msg("bad_pin"))}
+    setMe(v);$("pin").value=k;store.set("rb3_pin",k);close();render();loadMine();then()};
+  $("ok").onclick=go;$("np").addEventListener("keydown",e=>{if(e.key==="Enter")go()});setTimeout(()=>(me()?$("np"):$("nmSel")).focus(),30);
 }
+
+/* ---------- Admin ---------- */
+function adminErr(r){if(r.error==="wrong"||r.error==="locked"){adminPass="";ss.set("rb3_admin","");label();render()}}
+$("adm").onclick=()=>isAdmin()?adminPanel():adminLoginDlg();
+function adminLoginDlg(){
+  open(`<h3>เข้าโหมดแอดมิน</h3><p>ใส่รหัสแอดมินที่ตั้งไว้ใน Supabase</p>
+    <label class="fld" style="margin-top:12px"><input id="ap" type="password" autocomplete="current-password" placeholder="รหัสแอดมิน"></label>
+    <div class="acts"><button class="btn" data-x>ยกเลิก</button><button class="btn pri" id="aok">เข้าสู่ระบบ</button></div>`);
+  const go=async()=>{const p=$("ap").value;if(!p)return $("ap").focus();const r=await api.adminLogin(p);
+    if(r.error){toast("เข้าไม่ได้: "+msg(r.error));return}
+    adminPass=p;ss.set("rb3_admin",p);close();label();render();toast("เข้าโหมดแอดมินแล้ว")};
+  $("aok").onclick=go;$("ap").addEventListener("keydown",e=>{if(e.key==="Enter")go()});setTimeout(()=>$("ap").focus(),30);
+}
+async function adminPanel(){
+  open(`<h3>แอดมิน</h3><p>กดช่องว่างเพื่อจองแทนครู · กดช่องที่จองแล้วเพื่อยกเลิก</p>
+    <h3 style="font-size:18px;margin-top:16px">PIN ของครู</h3><div id="pins"><p>กำลังโหลด…</p></div>
+    <div class="acts"><button class="btn" id="alo">ออกจากโหมดแอดมิน</button><button class="btn pri" data-x>ปิด</button></div>`);
+  $("alo").onclick=()=>{adminPass="";ss.set("rb3_admin","");close();label();render();toast("ออกจากโหมดแอดมินแล้ว")};
+  const r=await api.adminPins(adminPass);
+  if(r.error){adminErr(r);$("pins").innerHTML=`<p>${esc(msg(r.error))}</p>`;return}
+  const L=r.data||[];
+  $("pins").innerHTML=L.length?L.map(x=>`<div class="admbar"><span><b>${esc(x.teacher)}</b>${x.locked?' <span style="color:var(--mine)">· ถูกล็อก</span>':""}</span><button class="btn" data-t="${esc(x.teacher)}">รีเซ็ต PIN</button></div>`).join(""):"<p>ยังไม่มีครูตั้ง PIN</p>";
+  $("pins").querySelectorAll("[data-t]").forEach(b=>b.onclick=async()=>{
+    if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="กดอีกครั้งเพื่อยืนยัน";return}
+    const t=b.dataset.t,x=await api.adminReset(t,adminPass);adminErr(x);
+    toast(x.error?"รีเซ็ตไม่สำเร็จ: "+msg(x.error):"รีเซ็ต PIN ของ "+t+" แล้ว ครูตั้งใหม่ได้ตอนจองครั้งถัดไป");if(!x.error)b.closest(".admbar").remove()});
+}
+function adminBookDlg(r,p){
+  open(`<h3>จองแทนครู</h3><p>ห้อง ${esc(r)} · คาบ ${p} · ${esc(thDate(date))}</p>
+    <label class="fld" style="margin-top:12px"><span style="color:var(--mut)">ชื่อครู</span><select id="nmSel"></select><input id="nm" hidden placeholder="พิมพ์ชื่อ เช่น ครูสมชาย"></label>
+    <label class="fld" style="margin-top:10px"><span style="color:var(--mut)">ชั้น/วิชา (ไม่บังคับ)</span><input id="an"></label>
+    <div class="acts"><button class="btn" data-x>ยกเลิก</button><button class="btn pri" id="abk">จอง</button></div>`);
+  fillSel($("nmSel"),$("nm"),"");
+  $("nmSel").onchange=()=>{const o=$("nmSel").value==="__other";$("nm").hidden=!o;if(o)$("nm").focus()};
+  $("abk").onclick=async()=>{const t=selVal($("nmSel"),$("nm"));if(!t)return toast(msg("no_name"));close();
+    const res=await api.adminBook({booking_date:date,room:r,period:p,teacher:t,note:$("an").value.trim()||null},adminPass);adminErr(res);
+    toast(res.error?"จองไม่สำเร็จ: "+msg(res.error):`จองห้อง ${r} คาบ ${p} ให้ ${t} แล้ว`);refresh()};
+}
+
 function open(html){$("box").innerHTML=html;$("dlg").hidden=false;$("box").querySelectorAll("[data-x]").forEach(x=>x.onclick=close)}
 function close(){$("dlg").hidden=true}
 $("dlg").addEventListener("click",e=>{if(e.target.id==="dlg")close()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
-function toast(msg,act,fn){
+function toast(m,act,fn){
   const t=document.createElement("div");t.className="toast";
-  const s=document.createElement("span");s.textContent=msg;t.appendChild(s);
+  const s=document.createElement("span");s.textContent=m;t.appendChild(s);
   if(act){const b=document.createElement("button");b.textContent=act;b.onclick=()=>{t.remove();fn()};t.appendChild(b)}
   $("toasts").innerHTML="";$("toasts").appendChild(t);setTimeout(()=>t.remove(),5000);
 }
 
 /* ---------- Start ---------- */
 (async()=>{
-  $("date").value=date;$("dlabel").textContent=thDate(date);winText();
+  $("date").value=date;label();fillSel($("meSel"),other,me());
   if(SUPABASE_URL&&SUPABASE_ANON_KEY){
     try{api=sbBackend(await loadSb())}catch(e){api=localBackend();toast("เชื่อม Supabase ไม่ได้ ใช้โหมดทดลองแทน")}
   }else api=localBackend();
