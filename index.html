@@ -48,16 +48,21 @@ button,input,select{font:inherit;color:inherit}
 .seg{display:flex;gap:0}.seg .ib:first-child{border-radius:10px 0 0 10px}.seg .ib:last-child{border-radius:0 10px 10px 0;margin-left:-1px}
 .datelabel{font-size:20px;font-weight:600;margin-top:18px}
 .win{margin-top:10px;font-size:15px;background:rgba(255,255,255,.12);border-radius:10px;padding:8px 12px;display:inline-block}
+.hello{display:flex;align-items:center;gap:12px;flex:1 1 260px;background:rgba(255,255,255,.1);border-radius:14px;padding:6px 8px 6px 6px}
+.hello>span:nth-child(2){flex:1;line-height:1.25}.hello b{font-size:18px}.hello small{display:block;opacity:.8;font-size:13px}
+.hello .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:hsl(var(--h) 70% 85%);color:hsl(var(--h) 70% 25%);flex:none}
+.ctl.compact .wf{display:none}.top.compact .sub{display:none}
 .mode{display:inline-block;font-size:13px;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.15);margin-left:8px;vertical-align:middle;font-weight:500}
 </style>
 <header class="top band" id="top">
   <div class="wrap">
     <h1>จองห้องเรียน อาคาร 3</h1>
-    <div class="sub">กดช่องที่ว่าง = จองทันที · กดช่องที่จองแล้วเพื่อดูรายละเอียด/ยกเลิก · ใช้ชื่อครั้งแรกให้ตั้ง PIN ของตัวเอง แล้วใช้ PIN เดิมทุกครั้ง</div>
+    <div class="sub" id="sub">แตะช่องว่างเพื่อเลือก (เลือกได้หลายคาบ) แล้วกด "จอง" · แตะช่องที่จองแล้วเพื่อดูรายละเอียด/ยกเลิก · ใช้ชื่อครั้งแรกให้ตั้ง PIN ของตัวเอง แล้วใช้ PIN เดิมทุกครั้ง</div>
     <div class="ctl">
-      <label class="fld" style="flex:1 1 200px"><span>ชื่อครูผู้จอง</span><select id="meSel"></select><input id="me" hidden placeholder="พิมพ์ชื่อ เช่น ครูสมชาย"></label>
-      <label class="fld" style="flex:0 1 130px"><span>PIN 4–6 หลัก</span><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></label>
-      <label class="fld" style="flex:1 1 160px"><span>ชั้น/วิชา (ไม่บังคับ)</span><input id="note" placeholder="เช่น ม.1/3 วิทย์"></label>
+      <div class="hello" id="hello" hidden><span class="av" id="helloAv"></span><span>สวัสดี <b id="helloName"></b><small>PIN ✓ · <span id="helloNote"></span></small></span><button class="ib" id="editMe">เปลี่ยน</button></div>
+      <label class="fld wf" style="flex:1 1 200px"><span>ชื่อครูผู้จอง</span><select id="meSel"></select><input id="me" hidden placeholder="พิมพ์ชื่อ เช่น ครูสมชาย"></label>
+      <label class="fld wf" style="flex:0 1 130px"><span>PIN 4–6 หลัก</span><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="••••"></label>
+      <label class="fld wf" style="flex:1 1 160px"><span>ชั้น/วิชา (ไม่บังคับ)</span><input id="note" placeholder="เช่น ม.1/3 วิทย์"></label>
       <div class="datebar">
         <button class="ib" id="prev" aria-label="ก่อนหน้า">◀</button>
         <label class="fld"><span>วันที่</span><input type="date" id="date"></label>
@@ -108,18 +113,46 @@ table.wk{min-width:720px}
 .wk .bk{display:block;border-radius:7px;padding:3px 7px;margin-bottom:4px;font-size:13px;line-height:1.3;cursor:pointer;border:0;width:100%;text-align:left}
 .wk .bk b{font-weight:700}
 .wk .bk.mine{box-shadow:inset 0 0 0 2px currentColor}
+.days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.days button{border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:8px 4px;cursor:pointer;line-height:1.15;min-height:56px}
+.days button b{display:block;font-size:20px}.days button small{color:var(--mut);font-size:12px}
+.days button.on{background:var(--board);border-color:var(--board);color:#fff}.days button.on small{color:rgba(255,255,255,.8)}
+.days button.td:not(.on){border-color:var(--board);border-width:2px}
+.days button .cnt{display:block;font-size:11px;color:var(--mut);margin-top:2px}.days button.on .cnt{color:rgba(255,255,255,.8)}
+.nowline{display:flex;align-items:center;gap:8px;font-size:15px;margin-bottom:14px;background:var(--card);border-radius:12px;padding:10px 14px}
+.nowline i{width:10px;height:10px;border-radius:50%;background:#2fb170;box-shadow:0 0 0 4px rgba(47,177,112,.2);animation:pulse 2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(47,177,112,0)}}
+.grid th.now{background:var(--board);color:#fff;border-radius:10px}.grid th.now small{color:rgba(255,255,255,.85)}
+.grid td.now .cell:not(.t){border-color:var(--board);border-style:solid}
+.cell.sel{background:var(--board)!important;color:#fff!important;border:0!important;font-weight:700}
+.cell.sel::after{content:" ✓"}
+.cards{display:grid;gap:10px}
+.rcard{border:1px solid var(--line);border-radius:14px;padding:10px}
+.rcard .rh{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 8px}.rcard .rh b{font-size:18px}.rcard .rh span{font-size:13px;color:var(--mut)}
+.rcard .ps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.rcard .cell{height:52px;padding:3px 4px;font-size:12px}
+.rcard .cell .pn{display:block;font-weight:700;font-size:13px;color:var(--ink)}.rcard .cell.t .pn,.rcard .cell.sel .pn{color:inherit}
+.rcard .cell.now{border-color:var(--board);border-style:solid;border-width:2px}
+.rcard.cor{border-color:var(--cor);background:var(--corBg)}.rcard.cor .rh b{color:var(--cor)}.rcard.cor .cell{height:44px;border-color:var(--cor)}
+.selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:25;width:min(94vw,560px);background:var(--ink);color:var(--bg);border-radius:16px;padding:10px 10px 10px 16px;display:flex;gap:10px;align-items:center;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+.selbar[hidden]{display:none}.selbar span{flex:1;line-height:1.3;font-size:15px}.selbar small{display:block;opacity:.75;font-size:13px}
+.selbar .btn{height:44px}.selbar .clr{color:var(--bg);border-color:rgba(255,255,255,.3)}
+body.hassel .toast-wrap{bottom:86px}
 .legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut);margin-top:10px}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}
 .note{font-size:13px;color:var(--mut)}
 </style>
 <main class="band">
   <div class="wrap">
+    <div class="days" id="days" role="tablist" aria-label="เลือกวัน"></div>
+    <div class="nowline" id="nowline" hidden></div>
     <div class="stats">
       <div class="stat"><b id="sFree">–</b><span>ช่องว่าง</span></div>
       <div class="stat"><b id="sTaken">–</b><span>จองแล้ว</span></div>
       <div class="stat m"><b id="sMine">–</b><span id="sMineL">ของฉัน</span></div>
     </div>
-    <div class="scroll"><table class="grid" id="grid" aria-label="ตารางจองห้อง"></table></div>
+    <div class="scroll" id="gridWrap"><table class="grid" id="grid" aria-label="ตารางจองห้อง"></table></div>
+    <div class="cards" id="cards" hidden></div>
     <div class="legend">
       <span><i style="border:1.5px dashed var(--line)"></i>ว่าง</span>
       <span><i style="background:linear-gradient(90deg,hsl(20 80% 85%),hsl(140 80% 85%),hsl(260 80% 88%))"></i>ครูแต่ละคนมีสีของตัวเอง</span>
@@ -180,7 +213,85 @@ table.wk{min-width:720px}
 </style>
 <div class="dlg" id="dlg" hidden role="dialog" aria-modal="true"><div class="box" id="box"></div></div>
 <div class="toast-wrap" id="toasts"></div>
+<div class="selbar" id="selbar" hidden><span id="selTxt"></span><button class="btn clr" id="selClr">ล้าง</button><button class="btn pri" id="selGo">จอง</button></div>
 
+<style>
+/* ===== GLASS THEME ===== */
+:root{--gl:light-dark(rgba(255,255,255,.52),rgba(255,255,255,.06));--gl2:light-dark(rgba(255,255,255,.72),rgba(255,255,255,.1));--glb:light-dark(rgba(255,255,255,.75),rgba(255,255,255,.12));--blur:blur(18px) saturate(160%);--shadow:0 8px 32px light-dark(rgba(20,60,45,.12),rgba(0,0,0,.35))}
+html{background:light-dark(#e9f3ee,#08110d)}
+body{background:transparent;min-height:100vh}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(60vw 50vw at 8% 0%,light-dark(#9fdcc0,#14523c) 0%,transparent 60%),
+  radial-gradient(50vw 45vw at 100% 10%,light-dark(#b9d7f5,#1b2f5a) 0%,transparent 60%),
+  radial-gradient(55vw 50vw at 85% 85%,light-dark(#f6dcb0,#4a3314) 0%,transparent 60%),
+  radial-gradient(50vw 50vw at 0% 100%,light-dark(#d8c8f2,#2f1b4d) 0%,transparent 60%),
+  light-dark(#eef6f2,#0a1310)}
+.top{background:linear-gradient(135deg,light-dark(rgba(20,90,66,.86),rgba(18,60,46,.72)),light-dark(rgba(34,120,100,.72),rgba(20,70,70,.55)));backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border-bottom:1px solid rgba(255,255,255,.18);box-shadow:0 10px 40px rgba(10,50,35,.18)}
+.top.admin{background:light-dark(rgba(80,42,120,.75),rgba(55,28,85,.6))}
+.fld input,.fld select,.ib,.hello,.win,.mode{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.fld input,.fld select{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28)}
+.ib{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.28)}
+.ib.on{background:rgba(255,255,255,.92)}
+main>.wrap,.sec>.wrap{background:var(--gl);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--glb);border-radius:26px;padding:clamp(14px,2.4vw,28px);box-shadow:var(--shadow)}
+.sec{background:transparent}.sec.band{padding-top:0}
+.stat,.nowline,.days button{background:var(--gl2);border:1px solid var(--glb);box-shadow:0 2px 10px light-dark(rgba(20,60,45,.06),rgba(0,0,0,.2))}
+.days button.on{background:linear-gradient(135deg,#1f6b52,#2a8a6a);border-color:transparent;box-shadow:0 6px 18px rgba(31,107,82,.35)}
+.grid th.room{background:light-dark(rgba(246,251,248,.86),rgba(20,30,26,.85));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:10px}
+.cell{background:light-dark(rgba(255,255,255,.42),rgba(255,255,255,.04));border:1px solid light-dark(rgba(255,255,255,.85),rgba(255,255,255,.1));border-radius:12px}
+.cell:hover{background:var(--gl2);border-color:light-dark(rgba(31,107,82,.45),rgba(120,220,180,.4));transform:translateY(-1px)}
+.t,.chip{background:light-dark(hsl(var(--h,150) 85% 86% / .78),hsl(var(--h,150) 45% 30% / .55))}
+.cell.t{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 2px 8px hsl(var(--h,150) 50% 40% / .15)}
+.cell.mine{box-shadow:inset 0 0 0 2.5px currentColor,0 4px 14px hsl(var(--h,150) 60% 40% / .25)}
+.cell.lock{background:light-dark(rgba(255,255,255,.25),rgba(255,255,255,.02))}
+.cell.sel{background:linear-gradient(135deg,#1f6b52,#2a8a6a)!important;box-shadow:0 6px 16px rgba(31,107,82,.35)}
+.grid th.now{background:linear-gradient(135deg,#1f6b52,#2a8a6a);box-shadow:0 6px 16px rgba(31,107,82,.3)}
+.grid tr.cor .cell{background:light-dark(rgba(253,240,214,.6),rgba(120,80,20,.18));border:1px dashed var(--cor)}
+.wk td{background:light-dark(rgba(255,255,255,.4),rgba(255,255,255,.04));border:1px solid var(--glb)}
+.wk tr.cor td{background:light-dark(rgba(253,240,214,.55),rgba(120,80,20,.16))}
+.rbar .tr{background:light-dark(rgba(255,255,255,.6),rgba(255,255,255,.08))}
+.rbar .tr div{background:linear-gradient(90deg,#1f6b52,#3fae86)}
+.tlist li,.empty{border-color:light-dark(rgba(255,255,255,.8),rgba(255,255,255,.08))}
+.dlg{background:rgba(10,20,15,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.box{background:light-dark(rgba(255,255,255,.82),rgba(22,32,28,.82));backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid var(--glb);border-radius:22px}
+.toast,.selbar{background:light-dark(rgba(18,30,24,.78),rgba(235,245,240,.85));backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);border:1px solid rgba(255,255,255,.18)}
+.btn.pri{background:linear-gradient(135deg,#1f6b52,#2a8a6a);box-shadow:0 4px 14px rgba(31,107,82,.3)}
+.cell,.days button,.ib{transition:background .15s,transform .15s,box-shadow .15s}
+
+/* ---- more depth ---- */
+:root{--gl:light-dark(rgba(255,255,255,.4),rgba(255,255,255,.06));--gl2:light-dark(rgba(255,255,255,.6),rgba(255,255,255,.09));--glb:light-dark(rgba(255,255,255,.6),rgba(255,255,255,.12))}
+main>.wrap,.sec>.wrap{box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 24px 60px light-dark(rgba(16,52,40,.22),rgba(0,0,0,.55)),0 6px 18px light-dark(rgba(16,52,40,.12),rgba(0,0,0,.35))}
+.stat,.nowline,.days button{box-shadow:0 1px 0 rgba(255,255,255,.75) inset,0 8px 22px light-dark(rgba(16,52,40,.14),rgba(0,0,0,.4)),0 2px 6px light-dark(rgba(16,52,40,.08),rgba(0,0,0,.3))}
+.cell{box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 4px 12px light-dark(rgba(16,52,40,.11),rgba(0,0,0,.35)),0 1px 3px light-dark(rgba(16,52,40,.08),rgba(0,0,0,.25))}
+.cell:hover{box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 8px 20px light-dark(rgba(16,52,40,.18),rgba(0,0,0,.45))}
+.cell.t{box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 6px 16px hsl(var(--h,150) 50% 30% / .22),0 1px 3px rgba(0,0,0,.08)}
+.cell.lock{box-shadow:0 1px 3px light-dark(rgba(16,52,40,.06),rgba(0,0,0,.2))}
+.grid th.room{box-shadow:0 4px 12px light-dark(rgba(16,52,40,.1),rgba(0,0,0,.35))}
+.top{box-shadow:0 14px 40px light-dark(rgba(10,50,35,.28),rgba(0,0,0,.5))}
+.box{box-shadow:0 30px 80px rgba(0,0,0,.35)}
+main>.wrap,.sec>.wrap{background:light-dark(rgba(214,232,224,.5),rgba(255,255,255,.06));border-color:light-dark(rgba(255,255,255,.55),rgba(255,255,255,.12))}
+.cell{border-color:light-dark(rgba(16,52,40,.1),rgba(255,255,255,.1))}
+.stat,.days button,.nowline{border-color:light-dark(rgba(16,52,40,.08),rgba(255,255,255,.12))}
+/* ---- room label: centered framed chip ---- */
+.grid th.room{text-align:center;padding:4px}
+.grid tbody th.room{background:light-dark(rgba(232,243,238,.92),rgba(26,40,34,.9));border:1px solid light-dark(rgba(16,52,40,.12),rgba(255,255,255,.12));border-radius:12px;color:light-dark(#174a38,#cfeee0)}
+.grid tr.cor th.room{background:light-dark(rgba(253,240,214,.95),rgba(60,42,14,.9));border-color:var(--cor);color:var(--cor)}
+.grid thead th.room{background:transparent;box-shadow:none}
+/* ---- mobile: smaller cells + period header stays visible ---- */
+@media(max-width:700px){
+  #gridWrap{max-height:74vh;overflow:auto;border-radius:14px;overscroll-behavior:contain}
+  #gridWrap thead th{position:sticky;top:0;z-index:2;background:light-dark(rgba(236,245,240,.96),rgba(20,30,26,.96))}
+  #gridWrap thead th.room{left:0;z-index:3;background:light-dark(rgba(236,245,240,.96),rgba(20,30,26,.96))}
+  #gridWrap thead th.now{background:linear-gradient(135deg,#1f6b52,#2a8a6a)}
+  table.grid{min-width:620px;border-spacing:3px}
+  .grid col.rc{width:56px}
+  .grid th{font-size:12px;padding:3px 2px}.grid th small{font-size:10px}
+  .grid tbody th.room{font-size:15px}.grid th.room.long{font-size:11px}
+  .cell{height:44px;font-size:11px;padding:2px 3px;border-radius:9px}
+  .grid tr.cor .cell{height:36px}
+  table.wk{min-width:560px}.wk .bk{font-size:11px;padding:2px 5px}
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){main>.wrap,.sec>.wrap{background:light-dark(rgba(255,255,255,.9),rgba(20,30,26,.92))}}
+</style>
 <script>
 /* ===== ตั้งค่า Supabase (เว้นว่าง = โหมดทดลองในเครื่อง) ===== */
 const SUPABASE_URL = "https://yfglsapfxtredrypqjda.supabase.co";
@@ -262,7 +373,7 @@ function fixUrl(u){u=u.trim();const m=u.match(/supabase\.com\/dashboard\/project
 function loadSb(){return new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js";s.onload=()=>ok(window.supabase.createClient(fixUrl(SUPABASE_URL),SUPABASE_ANON_KEY.trim()));s.onerror=no;document.head.appendChild(s)})}
 
 /* ---------- State ---------- */
-let api=null,rows=[],date=todayS(),view=store.get("rb3_view","day")==="week"?"week":"day",busy=false;
+let sel=new Set(),editing=false,api=null,rows=[],date=todayS(),view=store.get("rb3_view","day")==="week"?"week":"day",busy=false;
 const me=()=>norm($("me").value);
 const pin=()=>$("pin").value.trim();
 const ss={get(k){try{return sessionStorage.getItem(k)||""}catch(e){return ""}},set(k,v){try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch(e){}}};
@@ -272,6 +383,9 @@ const pinOk=v=>/^[0-9]{4,6}$/.test(v);
 const ERR={taken:"มีคนจองช่องนี้ไปก่อนแล้ว",closed:"ยังไม่เปิดให้จองวันนี้",wrong:"PIN ไม่ถูกต้อง",locked:"ใส่รหัสผิดหลายครั้ง ถูกล็อก 15 นาที",unset:"ยังไม่ได้ตั้งรหัสแอดมินใน Supabase",bad_pin:"PIN ต้องเป็นตัวเลข 4–6 หลัก",no_name:"กรุณาเลือกชื่อครู",not_found:"ไม่พบการจองนี้ (อาจถูกยกเลิกไปแล้ว)"};
 const msg=e=>ERR[e]||e;
 const range=()=>view==="week"?[monday(date),addD(monday(date),4)]:[date,date];
+const mq=window.matchMedia("(max-width:700px)");
+const nowP=()=>{if(date!==todayS())return 0;const n=new Date(),m=n.getHours()*60+n.getMinutes();
+  for(let i=0;i<TIMES.length;i++){const [a,b]=TIMES[i].split("–").map(t=>{const [x,y]=t.split(".").map(Number);return x*60+y});if(m>=a&&m<b)return i+1}return 0};
 const nameList=()=>[...new Set([...TEACHERS,...rows.map(b=>b.teacher)])].sort((a,b)=>a.localeCompare(b,"th"));
 
 /* name select (used in header and dialog) */
@@ -292,7 +406,7 @@ $("me").value=store.get("rb3_me","");$("note").value=store.get("rb3_note","");$(
 $("pin").addEventListener("change",()=>store.set("rb3_pin",pin()));
 $("note").addEventListener("change",()=>store.set("rb3_note",$("note").value.trim()));
 
-function setDate(d){date=d;$("date").value=d;label();refresh()}
+function setDate(d){if(d!==date){sel.clear();selBar()}date=d;$("date").value=d;label();refresh()}
 function label(){
   if(view==="week"){const[a,b]=range();$("dlabel").textContent="สัปดาห์ "+thShort(a)+" – "+thShort(b)+" "+(parse(b).getFullYear()+543)}
   else $("dlabel").textContent=thDate(date);
@@ -304,7 +418,12 @@ function label(){
   $("wkHint").hidden=view!=="week";
   $("top").classList.toggle("admin",isAdmin());$("adm").classList.toggle("on",isAdmin());$("adm").textContent=isAdmin()?"แอดมิน ✓":"แอดมิน";
   if(isAdmin())$("win").textContent="โหมดแอดมิน · จองแทนครูและยกเลิกได้ทุกช่อง ทุกวัน";
+  const cp=!!me()&&pinOk(pin())&&!editing;
+  $("hello").hidden=!cp;document.querySelector(".ctl").classList.toggle("compact",cp);$("top").classList.toggle("compact",cp);
+  if(cp){$("helloName").textContent=me();$("helloAv").textContent=me().replace(/^ครู/,"").slice(0,1);$("hello").style.setProperty("--h",hue(me()));$("helloNote").textContent=$("note").value.trim()||"ไม่ระบุชั้น/วิชา"}
 }
+$("editMe").onclick=()=>{editing=true;label();$("meSel").focus()};
+[$("pin"),$("note")].forEach(x=>x.addEventListener("blur",()=>setTimeout(()=>{if(!document.querySelector(".ctl").contains(document.activeElement)){editing=false;label()}},200)));
 function setView(v){view=v;store.set("rb3_view",v);label();refresh()}
 $("vDay").onclick=()=>setView("day");$("vWeek").onclick=()=>setView("week");
 $("date").addEventListener("change",e=>{if(e.target.value)setDate(e.target.value)});
@@ -333,6 +452,7 @@ function render(){
   if(document.activeElement!==$("meSel"))fillSel($("meSel"),other,me());
   const m=me();
   if(view==="week")renderWeek(m);else renderDay(m);
+  renderTabs();label();
   const days=view==="week"?5:1,total=ROOMS.length*PERIODS.length*days;
   const inRooms=rows.filter(b=>ROOMS.includes(b.room));
   $("sFree").textContent=total-inRooms.length;$("sTaken").textContent=inRooms.length;
@@ -349,13 +469,35 @@ function render(){
   $("rbars").innerHTML=ROOMS.map(r=>{const n=inRooms.filter(b=>b.room===r).length;
     return `<div class="rbar"><b>${esc(r)}</b><div class="tr"><div style="width:${n/cap*100}%"></div></div><span class="n">${n}/${cap}</span></div>`}).join("");
 }
+function renderTabs(){
+  const mon=monday(date),t=todayS();
+  $("days").innerHTML=[0,1,2,3,4].map(i=>{const d=addD(mon,i),x=parse(d),n=rows.filter(b=>b.booking_date===d&&ROOMS.includes(b.room)).length;
+    return `<button role="tab" data-d="${d}" class="${view==="day"&&d===date?"on":""}${d===t?" td":""}" aria-selected="${view==="day"&&d===date}"><small>${esc(x.toLocaleDateString("th-TH",{weekday:"short"}))}</small><b>${x.getDate()}</b><span class="cnt">${view==="week"?n+" จอง":d===t?"วันนี้":""}</span></button>`}).join("");
+  const p=view==="day"?nowP():0;
+  $("nowline").hidden=!p;
+  if(p){const used=rows.filter(b=>b.booking_date===date&&b.period===p&&ROOMS.includes(b.room)).length;
+    $("nowline").innerHTML=`<i></i><span>ตอนนี้ <b>คาบ ${p}</b> · ${esc(TIMES[p-1])} · ใช้อยู่ ${used} จาก ${ROOMS.length} ที่</span>`}
+}
+$("days").addEventListener("click",e=>{const b=e.target.closest("button[data-d]");if(!b)return;if(view!=="day"){view="day";store.set("rb3_view","day")}setDate(b.dataset.d)});
+function renderCards(m,map,lock,lockTxt,np){
+  $("cards").innerHTML=ROOMS.map(r=>{const n=PERIODS.filter(p=>map[r+"_"+p]).length;
+    return `<div class="rcard ${isCor(r)?"cor":""}"><div class="rh"><b>${esc(rn(r))}</b><span>ว่าง ${PERIODS.length-n}/${PERIODS.length}</span></div><div class="ps">`+PERIODS.map(p=>{
+      const b=map[r+"_"+p],k=r+"|"+p,nw=p===np?" now":"";
+      if(b){const mine=m&&b.teacher===m;return `<button class="cell t${mine?" mine":""}${nw}" style="--h:${hue(b.teacher)}" data-r="${esc(r)}" data-p="${p}"><span class="pn">${p}</span><span class="nm">${esc(b.teacher.replace(/^ครู/,""))}</span></button>`}
+      if(lock)return `<button class="cell lock" data-r="${esc(r)}" data-p="${p}"><span class="pn">${p}</span>${lockTxt}</button>`;
+      return `<button class="cell${sel.has(k)?" sel":""}${nw}" data-r="${esc(r)}" data-p="${p}" aria-pressed="${sel.has(k)}"><span class="pn">${p}</span><small>${esc(TIMES[p-1].split("–")[0])}</small></button>`;
+    }).join("")+"</div></div>"}).join("");
+}
 function renderDay(m){
   const map={};rows.forEach(b=>map[b.room+"_"+b.period]=b);
-  const st=status(date),lock=st!=="ok"&&!isAdmin(),lockTxt=st==="past"?"–":"ยังไม่เปิด";
-  let h='<colgroup><col class="rc">'+PERIODS.map(()=>'<col>').join('')+'</colgroup><thead><tr><th class="room">ห้อง</th>'+PERIODS.map(p=>`<th>คาบ ${p}<small>${TIMES[p-1]}</small></th>`).join("")+"</tr></thead><tbody>";
+  const st=status(date),lock=st!=="ok"&&!isAdmin(),lockTxt=st==="past"?"–":"ยังไม่เปิด",np=nowP();
+  const mob=false;$("cards").hidden=!mob;$("gridWrap").hidden=mob;
+  if(mob){renderCards(m,map,lock,lockTxt,np);return}
+  let h='<colgroup><col class="rc">'+PERIODS.map(()=>'<col>').join('')+'</colgroup><thead><tr><th class="room">ห้อง</th>'+PERIODS.map(p=>`<th class="${p===np?"now":""}">${p===np?"● ":""}คาบ ${p}<small>${TIMES[p-1]}</small></th>`).join("")+"</tr></thead><tbody>";
   h+=ROOMS.map(r=>`<tr class="${corCls(r)}"><th class="room${/^[0-9]+$/.test(r)?"":" long"}" scope="row">${esc(r)}</th>`+PERIODS.map(p=>{
     const b=map[r+"_"+p];
-    if(!b)return lock?`<td><button class="cell lock" data-r="${r}" data-p="${p}" aria-label="${esc(rn(r))} คาบ ${p} ยังจองไม่ได้">${lockTxt}</button></td>`:`<td><button class="cell" data-r="${r}" data-p="${p}" aria-label="${esc(rn(r))} คาบ ${p} ว่าง">ว่าง</button></td>`;
+    const k=r+"|"+p,nw=p===np?' class="now"':"";
+    if(!b)return lock?`<td${nw}><button class="cell lock" data-r="${r}" data-p="${p}" aria-label="${esc(rn(r))} คาบ ${p} ยังจองไม่ได้">${lockTxt}</button></td>`:`<td${nw}><button class="cell${sel.has(k)?" sel":""}" aria-pressed="${sel.has(k)}" data-r="${r}" data-p="${p}" aria-label="${esc(rn(r))} คาบ ${p} ว่าง">${sel.has(k)?"เลือก":"ว่าง"}</button></td>`;
     const mine=m&&b.teacher===m;
     return `<td><button class="cell t${mine?" mine":""}" style="--h:${hue(b.teacher)}" data-r="${r}" data-p="${p}" aria-label="${esc(rn(r))} คาบ ${p} จองโดย ${esc(b.teacher)}"><span class="nm">${esc(b.teacher)}</span>${b.note?`<small>${esc(b.note)}</small>`:""}</button></td>`;
   }).join("")+"</tr>").join("")+"</tbody>";
@@ -370,11 +512,12 @@ function renderWeek(m){
     const items=Object.entries(by).sort((a,b)=>Math.min(...a[1].map(x=>x.period))-Math.min(...b[1].map(x=>x.period)));
     return `<td>${items.map(([n,bs])=>`<button class="bk t${m&&n===m?" mine":""}" style="--h:${hue(n)}" data-d="${d}" data-r="${r}" data-p="${bs[0].period}"><b>คาบ ${esc(ranges(bs.map(x=>x.period)))}</b> <span class="nm">${esc(n)}</span></button>`).join("")}</td>`;
   }).join("")+"</tr>").join("")+"</tbody>";
+  $("cards").hidden=true;$("gridWrap").hidden=false;
   const g=$("grid");g.className="grid wk";g.innerHTML=h;
 }
 
 /* ---------- Actions ---------- */
-$("grid").addEventListener("click",async e=>{
+const onPick=async e=>{
   const dh=e.target.closest("th.dh button");
   if(dh){view="day";store.set("rb3_view","day");setDate(dh.dataset.d);return}
   const bk=e.target.closest(".bk");
@@ -385,9 +528,30 @@ $("grid").addEventListener("click",async e=>{
   if(b)return showBooked(b);
   if(isAdmin())return adminBookDlg(r,p);
   if(status(date)!=="ok"){toast(status(date)==="past"?"วันที่ผ่านมาแล้ว จองไม่ได้":"ยังไม่เปิดให้จองสัปดาห์นี้ เปิด "+thDate(opensOn(date)));return}
-  if(!me()||!pinOk(pin())){askName(()=>book(r,p));return}
-  book(r,p);
-});
+  const k=r+"|"+p;sel.has(k)?sel.delete(k):sel.add(k);
+  c.classList.toggle("sel",sel.has(k));c.setAttribute("aria-pressed",sel.has(k));if(!c.querySelector(".pn"))c.textContent=sel.has(k)?"เลือก":"ว่าง";selBar();
+};
+$("grid").addEventListener("click",onPick);$("cards").addEventListener("click",onPick);
+mq.addEventListener("change",()=>render());
+setInterval(()=>{if(view==="day"&&date===todayS())render()},60000);
+function selBar(){
+  const n=sel.size;$("selbar").hidden=!n;document.body.classList.toggle("hassel",!!n);if(!n)return;
+  const by={};[...sel].forEach(k=>{const [r,p]=k.split("|");(by[r]=by[r]||[]).push(+p)});
+  $("selTxt").innerHTML=`เลือก <b>${n} คาบ</b><small>${Object.entries(by).map(([r,ps])=>esc(rn(r))+" คาบ "+esc(ranges(ps))).join(" · ")}</small>`;
+  $("selGo").textContent="จอง "+n+" คาบ";
+}
+$("selClr").onclick=()=>{sel.clear();selBar();render()};
+$("selGo").onclick=()=>{if(busy)return;if(!me()||!pinOk(pin())){askName(bookMany);return}bookMany()};
+async function bookMany(){
+  const items=[...sel].map(k=>{const [r,p]=k.split("|");return{r,p:+p}}).sort((a,b)=>ROOMS.indexOf(a.r)-ROOMS.indexOf(b.r)||a.p-b.p);
+  busy=true;$("selGo").textContent="กำลังจอง…";const ok=[],fail=[];const note=$("note").value.trim()||null;
+  for(const it of items){const res=await api.book({booking_date:date,room:it.r,period:it.p,teacher:me(),note},pin());
+    if(res.error){fail.push({...it,e:res.error});if(["wrong","locked","bad_pin"].includes(res.error))break}else ok.push(res.data)}
+  busy=false;sel.clear();selBar();await refresh();
+  if(fail.length&&!ok.length){toast("จองไม่สำเร็จ: "+msg(fail[0].e));return}
+  const t=`จองแล้ว ${ok.length} คาบ`+(fail.length?` · ไม่สำเร็จ ${fail.length} (${msg(fail[0].e)})`:"");
+  toast(t,"เลิกทำ",async()=>{for(const d of ok)await api.cancel(d.id,pin());toast("เลิกทำแล้ว");refresh()});
+}
 async function book(r,p){
   busy=true;
   const rec={booking_date:date,room:r,period:p,teacher:me(),note:$("note").value.trim()||null};
