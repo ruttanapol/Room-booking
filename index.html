@@ -182,14 +182,14 @@ body.hassel .toast-wrap{bottom:86px}
 <section class="band sec">
   <div class="wrap dash">
     <div>
-      <h2 id="tHead">ครูที่จองวันนี้</h2>
-      <ul class="tlist" id="tlist"></ul>
+      <details class="acc" open><summary><h2 id="tHead">ครูที่จองวันนี้</h2><span class="badge" id="cT"></span></summary>
+      <ul class="tlist" id="tlist"></ul></details>
     </div>
     <div>
-      <h2>ห้องที่ถูกจอง</h2>
-      <div id="rbars" style="margin-top:14px"></div>
-      <h2 style="margin-top:28px">การจองของฉันที่จะถึง</h2>
-      <ul class="tlist" id="mylist"></ul>
+      <details class="acc" open><summary><h2>ห้องที่ถูกจอง</h2><span class="badge" id="cR"></span></summary>
+      <div id="rbars" style="margin-top:14px"></div></details>
+      <details class="acc" open style="margin-top:28px"><summary><h2>การจองของฉันที่จะถึง</h2><span class="badge" id="cM"></span></summary>
+      <ul class="tlist" id="mylist"></ul></details>
     </div>
   </div>
 </section>
@@ -290,6 +290,15 @@ main>.wrap,.sec>.wrap{background:light-dark(rgba(214,232,224,.5),rgba(255,255,25
   .grid tr.cor .cell{height:36px}
   table.wk{min-width:560px}.wk .bk{font-size:11px;padding:2px 5px}
 }
+/* ---- collapsible dashboard ---- */
+.acc>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;min-height:44px}
+.acc>summary::-webkit-details-marker{display:none}
+.acc>summary h2{flex:1}
+.acc .badge{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:light-dark(rgba(31,107,82,.12),rgba(120,220,180,.15));color:light-dark(#1f6b52,#9fe3c6);white-space:nowrap}
+.acc>summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);margin:0 6px 4px 2px;transition:transform .2s}
+.acc[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
+@media(min-width:701px){.acc>summary{cursor:default;pointer-events:none}.acc>summary::after{display:none}}
+@media(max-width:700px){.dash{gap:6px}.acc{padding:4px 0;border-bottom:1px solid light-dark(rgba(16,52,40,.1),rgba(255,255,255,.08))}.acc:last-child{border-bottom:0}.acc>summary h2{font-size:19px}.acc[style]{margin-top:0!important}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){main>.wrap,.sec>.wrap{background:light-dark(rgba(255,255,255,.9),rgba(20,30,26,.92))}}
 </style>
 <script>
@@ -440,9 +449,9 @@ async function refresh(){
 }
 async function loadMine(){
   const t=me(),ul=$("mylist");
-  if(!t){ul.innerHTML='<li class="empty">เลือกชื่อครูด้านบนเพื่อดูการจองของคุณ</li>';return}
+  if(!t){ul.innerHTML='<li class="empty">เลือกชื่อครูด้านบนเพื่อดูการจองของคุณ</li>';$("cM").textContent="–";return}
   try{
-    const r=await api.mine(t,todayS());
+    const r=await api.mine(t,todayS());$("cM").textContent=r.length+" คาบ";
     ul.innerHTML=r.length?r.map(b=>`<li style="--h:${hue(t)}"><span class="who">${esc(thShort(b.booking_date))}</span><span class="chip">${esc(rn(b.room))} · คาบ ${esc(b.period)}</span></li>`).join(""):'<li class="empty">ยังไม่มีการจองที่จะถึง</li>';
   }catch(e){ul.innerHTML='<li class="empty">โหลดไม่สำเร็จ</li>'}
 }
@@ -460,6 +469,7 @@ function render(){
   $("tHead").textContent=view==="week"?"ครูที่จองสัปดาห์นี้":"ครูที่จองวันนี้";
   const by={};inRooms.forEach(b=>(by[b.teacher]=by[b.teacher]||[]).push(b));
   const names=Object.keys(by).sort((a,b)=>a.localeCompare(b,"th"));
+  $("cT").textContent=names.length+" คน";$("cR").textContent=new Set(inRooms.map(b=>b.room)).size+" ห้อง · "+inRooms.length+" ช่อง";
   $("tlist").innerHTML=names.length?names.map(n=>{
     const list=by[n].sort((a,b)=>a.booking_date.localeCompare(b.booking_date)||a.period-b.period||a.room.localeCompare(b.room));
     const g={};list.forEach(x=>{const k=x.booking_date+"|"+x.room;(g[k]=g[k]||[]).push(x.period)});
@@ -632,6 +642,8 @@ function toast(m,act,fn){
 }
 
 /* ---------- Start ---------- */
+if(mq.matches)document.querySelectorAll(".acc").forEach(d=>d.open=false);
+mq.addEventListener("change",()=>{if(!mq.matches)document.querySelectorAll(".acc").forEach(d=>d.open=true)});
 (async()=>{
   $("date").value=date;label();fillSel($("meSel"),other,me());
   if(SUPABASE_URL&&SUPABASE_ANON_KEY){
