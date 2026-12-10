@@ -79,10 +79,12 @@ button,input,select{font:inherit;color:inherit}
 .stat span{color:var(--mut);font-size:14px}
 .stat.m b{color:var(--mine)}
 table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:780px;table-layout:fixed}
-.grid col.rc{width:64px}
+.grid col.rc{width:76px}
 .grid th{font-size:14px;color:var(--ink);font-weight:600;padding:4px;line-height:1.2}
 .grid th small{display:block;font-weight:400;color:var(--mut);font-size:12px;white-space:nowrap;margin-top:2px}
 .grid th.room{text-align:left;font-size:18px;padding-right:8px;white-space:nowrap;position:sticky;left:0;background:var(--bg);z-index:1}
+.grid th.room.long{font-size:14px;white-space:normal;line-height:1.2}
+.grid tr.sep th,.grid tr.sep td{border-top:0;padding-top:14px}
 .cell{width:100%;height:58px;border-radius:10px;border:1.5px dashed var(--line);background:transparent;cursor:pointer;font-size:13px;line-height:1.25;padding:4px 6px;color:var(--mut);transition:background .15s}
 .cell:hover{background:var(--card);border-color:var(--board2)}
 .cell.lock{cursor:not-allowed;opacity:.5;border-style:solid;background:var(--card)}
@@ -131,7 +133,7 @@ table.wk{min-width:720px}
 .chip{font-size:13px;border-radius:99px;padding:3px 10px;white-space:nowrap}
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;background:hsl(var(--h) 65% 50%)}
 .empty{color:var(--mut);padding:14px 0;border-top:1px solid var(--line)}
-.rbar{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;gap:10px;align-items:center;padding:6px 0;font-size:15px}
+.rbar{display:grid;grid-template-columns:96px minmax(0,1fr) 52px;gap:10px;align-items:center;padding:6px 0;font-size:15px}
 .rbar .tr{height:12px;background:var(--bg);border-radius:99px;overflow:hidden}
 .rbar .tr div{height:100%;background:var(--board);border-radius:99px}
 .rbar .n{text-align:right;color:var(--mut);white-space:nowrap}
@@ -181,12 +183,13 @@ const SUPABASE_ANON_KEY = "sb_publishable_EoxhCL1FqB6_n9u93b4VgQ_sNlK0h5H";
 const TEACHERS = ["ครูรัตนพล","ครูพิมพ์พลอย","ครูพรรณี","ครูภัฐธีรา","ครูนพรัตน์","ครูนวรัตน์","ครูณัฐริกา","ครูศิริกมล","ครูฐิติวรดา","ครูภัทรนันท์","ครูนิลนิกา","ครูอภิสิทธิ์","ครูฟ้าชนก","ครูนิตทิยา"];
 
 /* ===== ห้อง และเวลาคาบ ===== */
-const ROOMS = ["305","308","312","313","314","315","317","318","327","328"];
+const ROOMS = ["305","308","312","313","314","315","317","318","327","328","ระเบียง ชั้น 1","ระเบียง ชั้น 2"];
 const TIMES = ["08.30–09.20","09.20–10.10","10.10–11.00","11.00–11.50","11.50–12.40","12.40–13.30","13.30–14.20","14.20–15.10"];
 </script>
 <script>
 {
 const PERIODS=TIMES.map((_,i)=>i+1);
+const rn=r=>/^[0-9]+$/.test(r)?"ห้อง "+r:r;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pad=n=>String(n).padStart(2,"0");
@@ -312,7 +315,7 @@ async function loadMine(){
   if(!t){ul.innerHTML='<li class="empty">เลือกชื่อครูด้านบนเพื่อดูการจองของคุณ</li>';return}
   try{
     const r=await api.mine(t,todayS());
-    ul.innerHTML=r.length?r.map(b=>`<li style="--h:${hue(t)}"><span class="who">${esc(thShort(b.booking_date))}</span><span class="chip">ห้อง ${esc(b.room)} · คาบ ${esc(b.period)}</span></li>`).join(""):'<li class="empty">ยังไม่มีการจองที่จะถึง</li>';
+    ul.innerHTML=r.length?r.map(b=>`<li style="--h:${hue(t)}"><span class="who">${esc(thShort(b.booking_date))}</span><span class="chip">${esc(rn(b.room))} · คาบ ${esc(b.period)}</span></li>`).join(""):'<li class="empty">ยังไม่มีการจองที่จะถึง</li>';
   }catch(e){ul.innerHTML='<li class="empty">โหลดไม่สำเร็จ</li>'}
 }
 
@@ -335,24 +338,24 @@ function render(){
   }).join(""):`<li class="empty">${view==="week"?"สัปดาห์นี้":"วันนี้"}ยังไม่มีใครจองห้อง</li>`;
   const cap=PERIODS.length*days;
   $("rbars").innerHTML=ROOMS.map(r=>{const n=inRooms.filter(b=>b.room===r).length;
-    return `<div class="rbar"><b>${r}</b><div class="tr"><div style="width:${n/cap*100}%"></div></div><span class="n">${n}/${cap}</span></div>`}).join("");
+    return `<div class="rbar"><b>${esc(r)}</b><div class="tr"><div style="width:${n/cap*100}%"></div></div><span class="n">${n}/${cap}</span></div>`}).join("");
 }
 function renderDay(m){
   const map={};rows.forEach(b=>map[b.room+"_"+b.period]=b);
   const st=status(date),lock=st!=="ok"&&!isAdmin(),lockTxt=st==="past"?"–":"ยังไม่เปิด";
   let h='<colgroup><col class="rc">'+PERIODS.map(()=>'<col>').join('')+'</colgroup><thead><tr><th class="room">ห้อง</th>'+PERIODS.map(p=>`<th>คาบ ${p}<small>${TIMES[p-1]}</small></th>`).join("")+"</tr></thead><tbody>";
-  h+=ROOMS.map(r=>`<tr><th class="room" scope="row">${r}</th>`+PERIODS.map(p=>{
+  h+=ROOMS.map(r=>`<tr><th class="room${/^[0-9]+$/.test(r)?"":" long"}" scope="row">${esc(r)}</th>`+PERIODS.map(p=>{
     const b=map[r+"_"+p];
-    if(!b)return lock?`<td><button class="cell lock" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} ยังจองไม่ได้">${lockTxt}</button></td>`:`<td><button class="cell" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} ว่าง">ว่าง</button></td>`;
+    if(!b)return lock?`<td><button class="cell lock" data-r="${r}" data-p="${p}" aria-label="${esc(rn(r))} คาบ ${p} ยังจองไม่ได้">${lockTxt}</button></td>`:`<td><button class="cell" data-r="${r}" data-p="${p}" aria-label="${esc(rn(r))} คาบ ${p} ว่าง">ว่าง</button></td>`;
     const mine=m&&b.teacher===m;
-    return `<td><button class="cell t${mine?" mine":""}" style="--h:${hue(b.teacher)}" data-r="${r}" data-p="${p}" aria-label="ห้อง ${r} คาบ ${p} จองโดย ${esc(b.teacher)}"><span class="nm">${esc(b.teacher)}</span>${b.note?`<small>${esc(b.note)}</small>`:""}</button></td>`;
+    return `<td><button class="cell t${mine?" mine":""}" style="--h:${hue(b.teacher)}" data-r="${r}" data-p="${p}" aria-label="${esc(rn(r))} คาบ ${p} จองโดย ${esc(b.teacher)}"><span class="nm">${esc(b.teacher)}</span>${b.note?`<small>${esc(b.note)}</small>`:""}</button></td>`;
   }).join("")+"</tr>").join("")+"</tbody>";
   const g=$("grid");g.className="grid";g.innerHTML=h;
 }
 function renderWeek(m){
   const days=[0,1,2,3,4].map(i=>addD(monday(date),i)),t=todayS();
   let h='<colgroup><col class="rc">'+days.map(()=>'<col>').join('')+'</colgroup><thead><tr><th class="room">ห้อง</th>'+days.map(d=>`<th class="dh${d===t?" today":""}"><button data-d="${d}">${esc(thShort(d))}</button></th>`).join("")+"</tr></thead><tbody>";
-  h+=ROOMS.map(r=>`<tr><th class="room" scope="row">${r}</th>`+days.map(d=>{
+  h+=ROOMS.map(r=>`<tr><th class="room${/^[0-9]+$/.test(r)?"":" long"}" scope="row">${esc(r)}</th>`+days.map(d=>{
     const list=rows.filter(b=>b.booking_date===d&&b.room===r);
     const by={};list.forEach(b=>(by[b.teacher]=by[b.teacher]||[]).push(b));
     const items=Object.entries(by).sort((a,b)=>Math.min(...a[1].map(x=>x.period))-Math.min(...b[1].map(x=>x.period)));
@@ -380,14 +383,14 @@ async function book(r,p){
   busy=true;
   const rec={booking_date:date,room:r,period:p,teacher:me(),note:$("note").value.trim()||null};
   const res=await api.book(rec,pin());busy=false;
-  if(res.error==="taken"){toast(`ห้อง ${r} คาบ ${p} มีคนจองไปก่อนแล้ว`);return refresh()}
+  if(res.error==="taken"){toast(`${rn(r)} คาบ ${p} มีคนจองไปก่อนแล้ว`);return refresh()}
   if(res.error){toast("จองไม่สำเร็จ: "+msg(res.error));return}
   await refresh();
-  toast(`จองห้อง ${r} คาบ ${p} แล้ว`,"เลิกทำ",async()=>{const c=await api.cancel(res.data.id,pin());if(c.error)toast("เลิกทำไม่สำเร็จ: "+msg(c.error));refresh()});
+  toast(`จอง${rn(r)} คาบ ${p} แล้ว`,"เลิกทำ",async()=>{const c=await api.cancel(res.data.id,pin());if(c.error)toast("เลิกทำไม่สำเร็จ: "+msg(c.error));refresh()});
 }
 function showBooked(b){
   const mine=me()&&b.teacher===me();
-  open(`<h3>ห้อง ${esc(b.room)} · คาบ ${esc(b.period)} <span style="font-size:15px;color:var(--mut);font-weight:400">${esc(TIMES[b.period-1]||"")}</span></h3><p>${esc(thDate(b.booking_date))}</p>
+  open(`<h3>${esc(rn(b.room))} · คาบ ${esc(b.period)} <span style="font-size:15px;color:var(--mut);font-weight:400">${esc(TIMES[b.period-1]||"")}</span></h3><p>${esc(thDate(b.booking_date))}</p>
     <p style="margin-top:12px">จองโดย</p><div class="who">${esc(b.teacher)}</div>${b.note?`<p>${esc(b.note)}</p>`:""}
     <div class="acts"><button class="btn" data-x>ปิด</button>${isAdmin()?'<button class="btn dan" id="ax">ยกเลิก (แอดมิน)</button>':mine?'<button class="btn dan" id="cx">ยกเลิกการจอง</button>':""}</div>`);
   if(isAdmin()){$("ax").onclick=async()=>{close();const r=await api.adminCancel(b.id,adminPass);adminErr(r);toast(r.error?"ยกเลิกไม่สำเร็จ: "+msg(r.error):"ยกเลิกการจองแล้ว (แอดมิน)");refresh()};return}
@@ -433,7 +436,7 @@ async function adminPanel(){
     toast(x.error?"รีเซ็ตไม่สำเร็จ: "+msg(x.error):"รีเซ็ต PIN ของ "+t+" แล้ว ครูตั้งใหม่ได้ตอนจองครั้งถัดไป");if(!x.error)b.closest(".admbar").remove()});
 }
 function adminBookDlg(r,p){
-  open(`<h3>จองแทนครู</h3><p>ห้อง ${esc(r)} · คาบ ${p} · ${esc(thDate(date))}</p>
+  open(`<h3>จองแทนครู</h3><p>${esc(rn(r))} · คาบ ${p} · ${esc(thDate(date))}</p>
     <label class="fld" style="margin-top:12px"><span style="color:var(--mut)">ชื่อครู</span><select id="nmSel"></select><input id="nm" hidden placeholder="พิมพ์ชื่อ เช่น ครูสมชาย"></label>
     <label class="fld" style="margin-top:10px"><span style="color:var(--mut)">ชั้น/วิชา (ไม่บังคับ)</span><input id="an"></label>
     <div class="acts"><button class="btn" data-x>ยกเลิก</button><button class="btn pri" id="abk">จอง</button></div>`);
@@ -441,7 +444,7 @@ function adminBookDlg(r,p){
   $("nmSel").onchange=()=>{const o=$("nmSel").value==="__other";$("nm").hidden=!o;if(o)$("nm").focus()};
   $("abk").onclick=async()=>{const t=selVal($("nmSel"),$("nm"));if(!t)return toast(msg("no_name"));close();
     const res=await api.adminBook({booking_date:date,room:r,period:p,teacher:t,note:$("an").value.trim()||null},adminPass);adminErr(res);
-    toast(res.error?"จองไม่สำเร็จ: "+msg(res.error):`จองห้อง ${r} คาบ ${p} ให้ ${t} แล้ว`);refresh()};
+    toast(res.error?"จองไม่สำเร็จ: "+msg(res.error):`จอง${rn(r)} คาบ ${p} ให้ ${t} แล้ว`);refresh()};
 }
 
 function open(html){$("box").innerHTML=html;$("dlg").hidden=false;$("box").querySelectorAll("[data-x]").forEach(x=>x.onclick=close)}
