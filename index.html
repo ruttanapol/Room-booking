@@ -12,7 +12,7 @@
    PICTURE: ตารางจองเองคือภาพหลัก กดช่องว่าง = จองทันที
    COLOUR+TYPE: เขียวกระดานดำ + ขาว + สีประจำตัวครู; Anuphan
    LAYOUT: แถบหัวเขียวเต็มกว้าง → ตาราง (รายวัน/สัปดาห์) → แดชบอร์ดรายชื่อครู */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101512);--ink:light-dark(#16201b,#e9efe9);--mut:light-dark(#5d6b63,#9aa9a0);--line:light-dark(#dfe5e1,#26302b);--board:light-dark(#1d5a45,#173f31);--board2:light-dark(#cfe5da,#1f4a3a);--mine:#e2553a;--card:light-dark(#f4f7f5,#161d19)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101512);--ink:light-dark(#16201b,#e9efe9);--mut:light-dark(#5d6b63,#9aa9a0);--line:light-dark(#dfe5e1,#26302b);--board:light-dark(#1d5a45,#173f31);--board2:light-dark(#cfe5da,#1f4a3a);--mine:#e2553a;--card:light-dark(#f4f7f5,#161d19);--cor:light-dark(#b7791f,#e0a95a);--corBg:light-dark(#fdf6e7,#2a2113)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Anuphan,"Noto Sans Thai",system-ui,sans-serif;overflow-x:clip}
@@ -84,7 +84,13 @@ table.grid{border-collapse:separate;border-spacing:4px;width:100%;min-width:780p
 .grid th small{display:block;font-weight:400;color:var(--mut);font-size:12px;white-space:nowrap;margin-top:2px}
 .grid th.room{text-align:left;font-size:18px;padding-right:8px;white-space:nowrap;position:sticky;left:0;background:var(--bg);z-index:1}
 .grid th.room.long{font-size:14px;white-space:normal;line-height:1.2}
-.grid tr.sep th,.grid tr.sep td{border-top:0;padding-top:14px}
+.grid tr.cor1 th,.grid tr.cor1 td{padding-top:16px}
+.grid tr.cor th.room{color:var(--cor)}
+.grid tr.cor .cell{height:42px;border-color:var(--cor);background:var(--corBg);border-radius:8px}
+.grid tr.cor .cell.t{border:1.5px solid var(--cor);background:light-dark(hsl(var(--h) 80% 90%),hsl(var(--h) 40% 22%))}
+.grid tr.cor .cell.lock{background:var(--card);border-style:solid}
+.wk tr.cor td{background:var(--corBg);box-shadow:inset 0 0 0 1.5px var(--cor);height:44px}
+.lgcor{border:1.5px dashed var(--cor);background:var(--corBg)}
 .cell{width:100%;height:58px;border-radius:10px;border:1.5px dashed var(--line);background:transparent;cursor:pointer;font-size:13px;line-height:1.25;padding:4px 6px;color:var(--mut);transition:background .15s}
 .cell:hover{background:var(--card);border-color:var(--board2)}
 .cell.lock{cursor:not-allowed;opacity:.5;border-style:solid;background:var(--card)}
@@ -118,6 +124,7 @@ table.wk{min-width:720px}
       <span><i style="border:1.5px dashed var(--line)"></i>ว่าง</span>
       <span><i style="background:linear-gradient(90deg,hsl(20 80% 85%),hsl(140 80% 85%),hsl(260 80% 88%))"></i>ครูแต่ละคนมีสีของตัวเอง</span>
       <span><i style="box-shadow:inset 0 0 0 2px var(--ink)"></i>★ ที่ฉันจอง</span>
+      <span><i class="lgcor"></i>ระเบียง (นั่งสอบ)</span>
       <span id="wkHint" hidden>มุมมองสัปดาห์: กดชื่อวันเพื่อไปจองวันนั้น</span>
     </div>
     <p class="note" id="demoNote" hidden>โหมดทดลอง: การจองเก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น ใส่ค่า Supabase ในไฟล์เพื่อให้ครูทุกคนเห็นข้อมูลเดียวกัน</p>
@@ -189,6 +196,8 @@ const TIMES = ["08.30–09.20","09.20–10.10","10.10–11.00","11.00–11.50","
 <script>
 {
 const PERIODS=TIMES.map((_,i)=>i+1);
+const isCor=r=>!/^[0-9]+$/.test(r);
+const corCls=r=>isCor(r)?"cor"+(ROOMS.find(isCor)===r?" cor1":""):"";
 const rn=r=>/^[0-9]+$/.test(r)?"ห้อง "+r:r;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -344,7 +353,7 @@ function renderDay(m){
   const map={};rows.forEach(b=>map[b.room+"_"+b.period]=b);
   const st=status(date),lock=st!=="ok"&&!isAdmin(),lockTxt=st==="past"?"–":"ยังไม่เปิด";
   let h='<colgroup><col class="rc">'+PERIODS.map(()=>'<col>').join('')+'</colgroup><thead><tr><th class="room">ห้อง</th>'+PERIODS.map(p=>`<th>คาบ ${p}<small>${TIMES[p-1]}</small></th>`).join("")+"</tr></thead><tbody>";
-  h+=ROOMS.map(r=>`<tr><th class="room${/^[0-9]+$/.test(r)?"":" long"}" scope="row">${esc(r)}</th>`+PERIODS.map(p=>{
+  h+=ROOMS.map(r=>`<tr class="${corCls(r)}"><th class="room${/^[0-9]+$/.test(r)?"":" long"}" scope="row">${esc(r)}</th>`+PERIODS.map(p=>{
     const b=map[r+"_"+p];
     if(!b)return lock?`<td><button class="cell lock" data-r="${r}" data-p="${p}" aria-label="${esc(rn(r))} คาบ ${p} ยังจองไม่ได้">${lockTxt}</button></td>`:`<td><button class="cell" data-r="${r}" data-p="${p}" aria-label="${esc(rn(r))} คาบ ${p} ว่าง">ว่าง</button></td>`;
     const mine=m&&b.teacher===m;
@@ -355,7 +364,7 @@ function renderDay(m){
 function renderWeek(m){
   const days=[0,1,2,3,4].map(i=>addD(monday(date),i)),t=todayS();
   let h='<colgroup><col class="rc">'+days.map(()=>'<col>').join('')+'</colgroup><thead><tr><th class="room">ห้อง</th>'+days.map(d=>`<th class="dh${d===t?" today":""}"><button data-d="${d}">${esc(thShort(d))}</button></th>`).join("")+"</tr></thead><tbody>";
-  h+=ROOMS.map(r=>`<tr><th class="room${/^[0-9]+$/.test(r)?"":" long"}" scope="row">${esc(r)}</th>`+days.map(d=>{
+  h+=ROOMS.map(r=>`<tr class="${corCls(r)}"><th class="room${/^[0-9]+$/.test(r)?"":" long"}" scope="row">${esc(r)}</th>`+days.map(d=>{
     const list=rows.filter(b=>b.booking_date===d&&b.room===r);
     const by={};list.forEach(b=>(by[b.teacher]=by[b.teacher]||[]).push(b));
     const items=Object.entries(by).sort((a,b)=>Math.min(...a[1].map(x=>x.period))-Math.min(...b[1].map(x=>x.period)));
