@@ -70,6 +70,7 @@ button,input,select{font:inherit;color:inherit}
         <button class="ib" id="today">วันนี้</button>
       </div>
       <div class="seg" role="group" aria-label="มุมมอง"><button class="ib" id="vDay">รายวัน</button><button class="ib" id="vWeek">ทั้งสัปดาห์</button></div>
+      <button class="ib" id="rep">📊 รายงาน</button>
       <button class="ib" id="adm">แอดมิน</button>
     </div>
     <div class="datelabel"><span id="dlabel"></span><span class="mode" id="mode">กำลังโหลด…</span></div>
@@ -299,6 +300,18 @@ main>.wrap,.sec>.wrap{background:light-dark(rgba(214,232,224,.5),rgba(255,255,25
 .acc[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
 @media(min-width:701px){.acc>summary{cursor:default;pointer-events:none}.acc>summary::after{display:none}}
 @media(max-width:700px){.dash{gap:6px}.acc{padding:4px 0;border-bottom:1px solid light-dark(rgba(16,52,40,.1),rgba(255,255,255,.08))}.acc:last-child{border-bottom:0}.acc>summary h2{font-size:19px}.acc[style]{margin-top:0!important}}
+/* ---- report ---- */
+.box.wide{width:min(760px,100%)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}
+.kpi{background:var(--gl2);border:1px solid var(--glb);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-size:24px;line-height:1.1;color:var(--ink)}.kpi span{font-size:12px;color:var(--mut)}
+.rt{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 14px}
+.rt th,.rt td{padding:6px 8px;border-bottom:1px solid light-dark(rgba(16,52,40,.1),rgba(255,255,255,.08));text-align:left}
+.rt td.n,.rt th.n{text-align:right;white-space:nowrap}
+.rt .bar{height:8px;border-radius:99px;background:linear-gradient(90deg,#1f6b52,#3fae86);min-width:2px}
+.box h4{margin:16px 0 4px;font-size:17px;color:var(--ink)}
+.repctl{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:8px}
+.repctl input{height:46px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font-size:16px}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){main>.wrap,.sec>.wrap{background:light-dark(rgba(255,255,255,.9),rgba(20,30,26,.92))}}
 </style>
 <script>
@@ -366,7 +379,7 @@ function sbBackend(sb){
   setInterval(()=>subs.forEach(f=>f()),30000);
   return{
     name:"ออนไลน์ · อัปเดตสด",
-    async range(a,b){const {data,error}=await sb.from("bookings").select("*").gte("booking_date",a).lte("booking_date",b);if(error)throw error;return data},
+    async range(a,b){const out=[];for(let i=0;;i+=1000){const {data,error}=await sb.from("bookings").select("*").gte("booking_date",a).lte("booking_date",b).order("id").range(i,i+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out},
     async mine(t,from){const {data,error}=await sb.from("bookings").select("*").eq("teacher",t).gte("booking_date",from).order("booking_date").order("period").limit(50);if(error)throw error;return data},
     async book(r,pin){const {data,error}=await sb.rpc("book_slot",{p_date:r.booking_date,p_room:r.room,p_period:r.period,p_teacher:r.teacher,p_note:r.note,p_pin:pin});if(error)return{error:error.message};if(data&&data.error)return{error:data.error};return{data}},
     async cancel(id,pin){return call("cancel_booking_pin",{p_id:id,p_pin:pin})},
@@ -592,6 +605,74 @@ function askName(then){
   $("ok").onclick=go;$("np").addEventListener("keydown",e=>{if(e.key==="Enter")go()});setTimeout(()=>(me()?$("np"):$("nmSel")).focus(),30);
 }
 
+/* ---------- Monthly report ---------- */
+const TH_DAY=["อาทิตย์","จันทร์","อังคาร","พุธ","พฤหัสบดี","ศุกร์","เสาร์"];
+let repData=null;
+$("rep").onclick=()=>{
+  const m=date.slice(0,7);
+  open(`<h3>รายงานการใช้ห้องรายเดือน</h3><p>เลือกเดือนเพื่อดูสถิติ แล้วดาวน์โหลดเป็นไฟล์ Excel</p>
+    <div class="repctl"><label class="fld"><span style="color:var(--mut)">เดือน</span><input type="month" id="rm" value="${m}"></label>
+    <button class="btn pri" id="rx" disabled>ดาวน์โหลด Excel</button><button class="btn" data-x>ปิด</button></div>
+    <div id="rbody"><p>กำลังโหลด…</p></div>`);
+  $("box").classList.add("wide");
+  $("rm").addEventListener("change",()=>{if($("rm").value)loadRep($("rm").value)});
+  $("rx").onclick=()=>exportXlsx();
+  loadRep(m);
+};
+function monthInfo(ym){const [y,mo]=ym.split("-").map(Number);const a=`${ym}-01`,last=new Date(y,mo,0).getDate(),b=`${ym}-${pad(last)}`;
+  let wd=0;for(let d=1;d<=last;d++){const w=new Date(y,mo-1,d).getDay();if(w>0&&w<6)wd++}
+  return{a,b,wd,label:new Date(y,mo-1,1).toLocaleDateString("th-TH",{month:"long",year:"numeric"})}}
+async function loadRep(ym){
+  const mi=monthInfo(ym);$("rx").disabled=true;$("rbody").innerHTML="<p>กำลังโหลด…</p>";
+  let rs;try{rs=(await api.range(mi.a,mi.b)).filter(b=>ROOMS.includes(b.room))}catch(e){$("rbody").innerHTML=`<p>โหลดไม่สำเร็จ: ${esc(e.message||e)}</p>`;return}
+  rs.sort((x,y)=>x.booking_date.localeCompare(y.booking_date)||ROOMS.indexOf(x.room)-ROOMS.indexOf(y.room)||x.period-y.period);
+  const cap=mi.wd*PERIODS.length,total=rs.length;
+  const room=ROOMS.map(r=>{const L=rs.filter(b=>b.room===r);return{r,n:L.length,pct:cap?L.length/cap*100:0,t:new Set(L.map(b=>b.teacher)).size}});
+  const tm={};rs.forEach(b=>{const o=tm[b.teacher]=tm[b.teacher]||{n:0,days:new Set(),rooms:{}};o.n++;o.days.add(b.booking_date);o.rooms[b.room]=(o.rooms[b.room]||0)+1});
+  const teach=Object.entries(tm).map(([t,o])=>({t,n:o.n,d:o.days.size,top:Object.entries(o.rooms).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>rn(x[0])).join(", ")})).sort((a,b)=>b.n-a.n||a.t.localeCompare(b.t,"th"));
+  const per=PERIODS.map(p=>({p,n:rs.filter(b=>b.period===p).length}));
+  const dm={};rs.forEach(b=>dm[b.booking_date]=(dm[b.booking_date]||0)+1);
+  const days=Object.entries(dm).sort();
+  const dow=[1,2,3,4,5].map(w=>({w,n:rs.filter(b=>parse(b.booking_date).getDay()===w).length}));
+  const topRoom=[...room].sort((a,b)=>b.n-a.n)[0],topDow=[...dow].sort((a,b)=>b.n-a.n)[0],topPer=[...per].sort((a,b)=>b.n-a.n)[0];
+  const avg=cap?total/(cap*ROOMS.length)*100:0;
+  repData={mi,rs,room,teach,per,days,dow,cap,total,avg};
+  const mx=Math.max(1,...room.map(x=>x.n)),mt=Math.max(1,...teach.map(x=>x.n)),mp=Math.max(1,...per.map(x=>x.n));
+  $("rbody").innerHTML=!total?`<p style="margin-top:14px">เดือน${esc(mi.label)} ยังไม่มีการจองห้อง</p>`:`
+    <div class="kpis">
+      <div class="kpi"><b>${total}</b><span>คาบที่ถูกจองทั้งเดือน</span></div>
+      <div class="kpi"><b>${teach.length}</b><span>ครูที่ใช้ห้อง</span></div>
+      <div class="kpi"><b>${avg.toFixed(1)}%</b><span>อัตราการใช้เฉลี่ย (${mi.wd} วันเรียน)</span></div>
+      <div class="kpi"><b>${esc(rn(topRoom.r))}</b><span>ใช้มากที่สุด ${topRoom.n} คาบ</span></div>
+      <div class="kpi"><b>${topDow.n?"วัน"+TH_DAY[topDow.w]:"–"}</b><span>วันที่จองมากที่สุด</span></div>
+      <div class="kpi"><b>${topPer.n?"คาบ "+topPer.p:"–"}</b><span>คาบที่จองมากที่สุด</span></div>
+    </div>
+    <h4>การใช้แต่ละห้อง</h4><table class="rt"><thead><tr><th>ห้อง</th><th style="width:40%"></th><th class="n">คาบ</th><th class="n">อัตราการใช้</th><th class="n">ครู</th></tr></thead><tbody>
+    ${room.map(x=>`<tr><td>${esc(rn(x.r))}</td><td><div class="bar" style="width:${x.n/mx*100}%"></div></td><td class="n">${x.n}</td><td class="n">${x.pct.toFixed(1)}%</td><td class="n">${x.t}</td></tr>`).join("")}</tbody></table>
+    <h4>ครูที่จอง (เรียงจากมากไปน้อย)</h4><table class="rt"><thead><tr><th>ครู</th><th style="width:34%"></th><th class="n">คาบ</th><th class="n">วัน</th><th>ห้องที่ใช้บ่อย</th></tr></thead><tbody>
+    ${teach.map(x=>`<tr><td><span class="dot" style="--h:${hue(x.t)}"></span>${esc(x.t)}</td><td><div class="bar" style="width:${x.n/mt*100}%"></div></td><td class="n">${x.n}</td><td class="n">${x.d}</td><td>${esc(x.top)}</td></tr>`).join("")}</tbody></table>
+    <h4>จำนวนการจองแต่ละคาบ</h4><table class="rt"><tbody>
+    ${per.map(x=>`<tr><td style="white-space:nowrap">คาบ ${x.p} <span style="color:var(--mut);font-size:12px">${esc(TIMES[x.p-1])}</span></td><td style="width:55%"><div class="bar" style="width:${x.n/mp*100}%"></div></td><td class="n">${x.n}</td></tr>`).join("")}</tbody></table>`;
+  $("rx").disabled=!total;
+}
+function loadXlsx(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,no)=>{const s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";s.onload=()=>ok(window.XLSX);s.onerror=no;document.head.appendChild(s)})}
+async function exportXlsx(){
+  if(!repData)return;const btn=$("rx");btn.disabled=true;btn.textContent="กำลังสร้างไฟล์…";
+  try{
+    const X=await loadXlsx(),d=repData,wb=X.utils.book_new();
+    const sheet=(rows,w)=>{const ws=X.utils.aoa_to_sheet(rows);ws["!cols"]=w.map(x=>({wch:x}));return ws};
+    X.utils.book_append_sheet(wb,sheet([["รายงานการใช้ห้อง อาคาร 3"],["เดือน",d.mi.label],["วันเรียน (จ–ศ)",d.mi.wd],["คาบที่ถูกจองทั้งหมด",d.total],["จำนวนครูที่ใช้ห้อง",d.teach.length],["อัตราการใช้เฉลี่ยทุกห้อง (%)",+d.avg.toFixed(1)],["จำนวนห้อง/พื้นที่",ROOMS.length],["คาบต่อห้องทั้งเดือน",d.cap],["ออกรายงานเมื่อ",new Date().toLocaleString("th-TH")]],[30,28]),"สรุป");
+    X.utils.book_append_sheet(wb,sheet([["ห้อง","คาบที่ถูกจอง","คาบทั้งหมด","อัตราการใช้ (%)","จำนวนครู"],...d.room.map(x=>[rn(x.r),x.n,d.cap,+x.pct.toFixed(1),x.t])],[18,14,12,16,12]),"รายห้อง");
+    X.utils.book_append_sheet(wb,sheet([["ครู","จำนวนคาบ","จำนวนวัน","ห้องที่ใช้บ่อย"],...d.teach.map(x=>[x.t,x.n,x.d,x.top])],[22,12,12,26]),"รายครู");
+    X.utils.book_append_sheet(wb,sheet([["คาบ","เวลา","จำนวนการจอง"],...d.per.map(x=>[x.p,TIMES[x.p-1],x.n])],[8,16,14]),"รายคาบ");
+    X.utils.book_append_sheet(wb,sheet([["วันที่","วัน","จำนวนการจอง"],...d.days.map(([dt,n])=>[dt,TH_DAY[parse(dt).getDay()],n])],[14,12,14]),"รายวัน");
+    X.utils.book_append_sheet(wb,sheet([["วันที่","วัน","ห้อง","คาบ","เวลา","ครู","ชั้น/วิชา"],...d.rs.map(b=>[b.booking_date,TH_DAY[parse(b.booking_date).getDay()],rn(b.room),b.period,TIMES[b.period-1]||"",b.teacher,b.note||""])],[12,10,16,6,14,20,18]),"รายการจอง");
+    X.writeFile(wb,`รายงานการใช้ห้อง-อาคาร3-${d.mi.a.slice(0,7)}.xlsx`);
+    toast("ดาวน์โหลดรายงานแล้ว");
+  }catch(e){toast("สร้างไฟล์ไม่สำเร็จ: "+(e.message||e))}
+  btn.disabled=false;btn.textContent="ดาวน์โหลด Excel";
+}
+
 /* ---------- Admin ---------- */
 function adminErr(r){if(r.error==="wrong"||r.error==="locked"){adminPass="";ss.set("rb3_admin","");label();render()}}
 $("adm").onclick=()=>isAdmin()?adminPanel():adminLoginDlg();
@@ -630,7 +711,7 @@ function adminBookDlg(r,p){
     toast(res.error?"จองไม่สำเร็จ: "+msg(res.error):`จอง${rn(r)} คาบ ${p} ให้ ${t} แล้ว`);refresh()};
 }
 
-function open(html){$("box").innerHTML=html;$("dlg").hidden=false;$("box").querySelectorAll("[data-x]").forEach(x=>x.onclick=close)}
+function open(html){$("box").className="box";$("box").innerHTML=html;$("dlg").hidden=false;$("box").querySelectorAll("[data-x]").forEach(x=>x.onclick=close)}
 function close(){$("dlg").hidden=true}
 $("dlg").addEventListener("click",e=>{if(e.target.id==="dlg")close()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")close()});
